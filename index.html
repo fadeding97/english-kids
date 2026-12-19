@@ -327,9 +327,13 @@ body.swiping { background: var(--card); overflow: hidden; }
 .ep[aria-current="true"] .ep-n { color: var(--accent); }
 
 /* quota / progress */
-.player-bar .elapsed { flex: none; font-size: 12px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .player-bar .quota { flex: none; font-size: 12px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .player-bar .quota.low { color: var(--accent); font-weight: 600; }
+.watch-timer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--label-2); }
+.watch-timer span { flex: 1; min-width: 8em; }
+.watch-timer .btn { font-size: 14px; min-height: 38px; padding-inline: 12px; }
+.fs-confirm { display: none; position: absolute; right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 7; }
+.player:is(:fullscreen, :-webkit-full-screen, .pseudo-fs) .fs-confirm { display: inline-flex; }
 .a-progress { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .35); overflow: hidden; z-index: 1; }
 .a-progress i { display: block; height: 100%; background: #fff; border-radius: 2px; }
 .tile .a-progress ~ .a-play { bottom: 18px; }
@@ -1104,7 +1108,7 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
   .album.playing #albumArt { display: none; }
   .album.playing { padding-top: 4px; }
 }
-@media (max-width: 760px) { .icon-btn span { display: none; } .icon-btn { width: 34px; padding: 0; justify-content: center; } .player-bar .elapsed { display: none; } }
+@media (max-width: 760px) { .icon-btn span { display: none; } .icon-btn { width: 34px; padding: 0; justify-content: center; } }
 
 /* 只听声音 */
 .listen { position: absolute; left: 0; right: 0; top: 0; bottom: 52px; z-index: 2; overflow: hidden; color: #fff; background: #1c1c1e; pointer-events: none; }
@@ -1134,7 +1138,7 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .listen-wave i:nth-child(2) { animation-delay: -.3s; } .listen-wave i:nth-child(3) { animation-delay: -.6s; } .listen-wave i:nth-child(4) { animation-delay: -.15s; } .listen-wave i:nth-child(5) { animation-delay: -.45s; }
 .listen.started .listen-play, .listen.started .listen-start { display: none; }
 .listen.started .listen-wave { display: flex; animation: waveIn var(--t-bouncy) var(--spring-bouncy); }
-.listen.touched .listen-hint { display: none; }
+.listen.started .listen-hint { display: none; }
 .listen-start { position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 @keyframes waveIn { from { transform: scale(.6); opacity: 0; } }
 .eq i { width: 3px; height: 100%; border-radius: 2px; background: #fff; opacity: .85; transform-origin: bottom; animation: eq 1.1s ease-in-out infinite; }
@@ -1580,12 +1584,17 @@ function detailView() {
       <div class="player-bar">
         <span class="src ${m.official ? 'official' : ''}">${m.official ? '官方账号' : '非官方上传'}</span>
         <span class="now" id="nowTitle"></span>
-        <span class="elapsed" id="elapsed" title="本集已播放时间（页面估算）"></span>
         <span class="quota" id="quota" hidden></span>
         <button class="icon-btn" type="button" id="listenBtn" data-listen="1" aria-pressed="false">${ic('i-headphones')}<span>只听声音</span></button>
         <button class="icon-btn" type="button" id="loopBtn" data-loop="1" aria-pressed="${!!settings.loop}" title="单曲循环">${ic('i-repeat')}<span>单曲循环</span></button>
         <button class="icon-btn" type="button" data-fs="1" title="全屏">${ic('i-expand')}<span>全屏</span></button>
         <button class="btn btn-gray sm" type="button" id="nextBtn" data-next="1">下一集${ic('i-right')}</button>
+      </div>
+      <div class="watch-timer" id="watchTimer">
+        <span id="elapsed"></span>
+        <button type="button" class="btn btn-gray" data-replay="1">重试</button>
+        <button type="button" class="btn btn-accent" data-confirm-play="1">开始计时</button>
+        <button type="button" class="btn btn-gray" data-stop-play="1">停止播放</button>
       </div>
     </section>` : ''}
     ${taskPanel(it)}
@@ -1613,7 +1622,8 @@ function detailView() {
 
 /* ---------- player ----------
    用 B站官方嵌入播放器（借鉴 KidsTube）：关弹幕、自动播放；顶部加透明遮挡，避免孩子点标题跳去 B站。
-   B站播放器不会告诉网页播放进度，所以由本页自己计时（页面在前台时才计）：
+   跨域 iframe 的 load、焦点和自动播放请求都不能证明视频在播放。
+   每集等用户确认后才估算前台时间，未确认时不写进度、不扣额度、不连播：
    - 估算播完 → 倒计时自动播下一集（可取消）；
    - 记录看到第几集、第几秒 → 下次接着看；
    - 累计今日观看时长 → 到达家长设定的上限就锁定播放器。 */
@@ -1636,7 +1646,7 @@ function rollDay() { if (use.day !== todayKey()) { use = { day: todayKey(), sec:
 const limitSec = () => settings.limit ? settings.limit * 60 + use.bonus : Infinity;
 const remaining = () => limitSec() - use.sec;
 
-const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false };
+const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false, confirmed: false, waiting: 0 };
 function biliEmbed(e, t) {
   // 手机上 B站会跳到另一个手机版播放器：它只认 p（不认 page）、布尔值只认 true（不认 1），所以两种写法都带上。
   // autoplayMode=unmuted：iPhone 不让有声自动播时，不退回静音播放；loop=true：播放器自己单曲循环（iPhone 实测可用）
@@ -1644,13 +1654,19 @@ function biliEmbed(e, t) {
   return `https://player.bilibili.com/player.html?bvid=${e.bvid}&page=${p}&p=${p}&autoplay=true&autoplayMode=unmuted${settings.loop ? '&loop=true' : ''}&danmaku=0&danmakuClosed=true&high_quality=1&isOutside=true`;
 }
 function saveProgress() {
-  if (player.item == null) return;
+  if (player.item == null || !player.confirmed || player.t <= 0) return;
   const it = ITEMS[player.item];
   progress[it.n] = { ep: player.idx, t: Math.floor(player.t), at: Date.now() };
   saveJSON('progress', progress);
+  saveJSON('usage', use);
+  if (use.day === todayKey()) logUse(use.sec);
 }
 function stopPlayer() {
-  if (player.item != null) saveProgress();
+  saveProgress();
+  if (isHere()) {
+    $('stagePlayer').hidden = true;
+    document.querySelector('.album')?.classList.remove('playing');
+  }
   clearInterval(player.tick); clearInterval(player.countdown);
   player.item = null; player.locked = false;
   const box = $('player'); box.innerHTML = ''; box.classList.remove('pseudo-fs'); document.body.classList.remove('fs-lock');
@@ -1674,12 +1690,17 @@ function placePlayer() {
   mini.hidden = !showMini;
   document.body.classList.toggle('has-mini', showMini);
   if (showMini) { syncMini(); if (!was) { mini.classList.remove('in'); void mini.offsetWidth; mini.classList.add('in'); } }
-  if (slotObs) { slotObs.disconnect(); if (slot) slotObs.observe(slot); }
+  // 重复观察同一元素会让 WebKit 持续触发 ResizeObserver 回调。
+  if (slotObs && slot !== observedSlot) {
+    slotObs.disconnect(); observedSlot = slot;
+    if (slot) slotObs.observe(slot);
+  }
   fsBar(box.classList.contains('pseudo-fs'));
 }
 /* 全屏时把浏览器顶部状态栏那一条染成黑色，和视频的黑底连成一片（iPhone 不允许网页隐藏状态栏；横屏时系统会自动隐藏） */
 const themeMeta = document.querySelector('meta[name="theme-color"]'), themeDefault = themeMeta?.content;
 function fsBar(on) { if (themeMeta) themeMeta.content = on ? '#000000' : themeDefault; document.documentElement.classList.toggle('fs-dark', on); }
+let observedSlot = null;
 const slotObs = window.ResizeObserver ? new ResizeObserver(() => placePlayer()) : null;
 addEventListener('resize', () => placePlayer());
 function syncMini() {
@@ -1687,7 +1708,7 @@ function syncMini() {
   const it = ITEMS[player.item], m = media(it), e = m.episodes[player.idx];
   $('miniArt').innerHTML = m.cover ? `<img src="${esc(coverUrl(m.cover, 96))}" alt="" referrerpolicy="no-referrer">` : '';
   $('miniTitle').textContent = it.cn;
-  $('miniSub').textContent = player.locked ? '今天的观看时间到啦' : (player.listen ? '只听声音 · ' : '') + (m.episodes.length > 1 ? `第 ${player.idx + 1} 集 · ${e.title}` : e.title);
+  $('miniSub').textContent = player.locked ? '今天的观看时间到啦' : !player.confirmed ? '点此返回，确认播放后计时' : (player.listen ? '只听声音 · ' : '') + (m.episodes.length > 1 ? `第 ${player.idx + 1} 集 · ${e.title}` : e.title);
   $('miniNext').hidden = player.idx >= m.episodes.length - 1 || player.locked;
   $('miniProg').style.width = player.dur ? Math.min(100, player.t / player.dur * 100) + '%' : '0%';
 }
@@ -1720,20 +1741,22 @@ function playItem(id, idx, { resume = false, instant = false } = {}) {
   const lastPos = resume && saved && saved.ep === idx && saved.t > 15 && (!e.duration || saved.t < e.duration - 20) ? saved.t : 0;
   const startAt = 0;
   const mount = () => {
-    if (player.item != null && (player.item !== id || player.idx !== idx)) saveProgress();
+    saveProgress();
+    rollDay();
     const sameItem = player.item === id;
     clearInterval(player.tick); clearInterval(player.countdown);
     if (wrap) { wrap.hidden = false; document.querySelector('.album')?.classList.add('playing'); }
-    player.item = id; player.idx = idx; player.t = startAt; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false; player.touched = false;
+    player.item = id; player.idx = idx; player.t = startAt; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
+    player.confirmed = false; player.waiting = 0;
     if (!sameItem) player.listen = wantListen(it);
     $('nextBtn')?.classList.remove('pulse');
     syncDock();
     placePlayer();
-    saveProgress();
     if (remaining() <= 0) { lockPlayer(); return; }
     const sandbox = settings.strict ? ' sandbox="allow-scripts allow-same-origin allow-presentation allow-storage-access-by-user-activation"' : '';
     box.innerHTML = `<iframe src="${esc(biliEmbed(e, startAt))}" title="${esc(e.title)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
       allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"${sandbox}></iframe><div class="shield" aria-hidden="true"></div><div class="dm-block" aria-hidden="true"></div>
+      <button class="btn btn-accent fs-confirm" type="button" data-confirm-play="1">已播放，开始计时</button>
       <button class="fs-close" type="button" data-fs="1">${ic('i-shrink')}退出全屏</button><span class="fs-rotate">横过手机看，画面更大，状态栏也会隐藏</span>`;
     applyListen();
     if (lastPos) toast(`上次看到 ${fmtDur(lastPos)}，可以拖动进度条接着看`, 4200);
@@ -1762,7 +1785,7 @@ function applyListen() {
   const it = ITEMS[player.item], m = media(it), e = m.episodes[player.idx];
   const img = m.cover ? `<img src="${esc(coverUrl(m.cover, 360))}" alt="" referrerpolicy="no-referrer">` : '';
   const el = document.createElement('div');
-  el.className = 'listen' + (player.touched || player.everStarted ? ' started' : '') + (player.touched ? ' touched' : '');
+  el.className = 'listen' + (player.confirmed ? ' started' : '');
   // 封面中心 = 视频画面中心：B站暂停时的 ▶ 按钮就在这里，点封面中间的圆钮 = 点 B站的播放键
   el.innerHTML = `<div class="listen-bg">${img}</div>
     <div class="listen-txt"><span class="listen-label">${ic('i-headphones')}只听声音</span><b>${esc(it.cn)}</b><span>${esc(m.episodes.length > 1 ? e.title : it.n)}</span>
@@ -1825,27 +1848,58 @@ async function exitKid() {
   go({ mode: 'home' });
 }
 
+function confirmPlayback() {
+  if (player.confirmed || player.locked || !$('player').querySelector('iframe')) return;
+  rollDay();
+  if (remaining() <= 0) return lockPlayer();
+  player.confirmed = true;
+  $('player').querySelector('.fs-confirm')?.remove();
+  $('player').querySelector('.listen')?.classList.add('started');
+  clearInterval(player.tick);
+  player.tick = setInterval(onTick, 1000);
+  syncDock();
+}
 function onTick() {
-  if (player.item == null || player.locked || document.visibilityState !== 'visible') return;
+  if (player.item == null || player.locked || player.endShown || player.upShown || document.visibilityState !== 'visible') return;
+  rollDay();
+  if (!player.confirmed) {
+    // 有时限时不能让未确认的 iframe 长时间播放。关闭预览，不扣时也不清除原进度。
+    if (settings.limit && ++player.waiting >= Math.min(30, remaining())) {
+      stopPlayer();
+      toast('未确认播放，已停止。点播放可重试');
+    }
+    return;
+  }
   player.t += 1;
-  rollDay(); use.sec += 1;
-  if (use.sec % 5 === 0) { saveJSON('usage', use); saveProgress(); logUse(use.sec); }
+  use.sec += 1;
+  if (use.sec % 5 === 0) saveProgress();
   updateQuota();
-  if (remaining() <= 0) { saveJSON('usage', use); return lockPlayer(); }
+  if (remaining() <= 0) return lockPlayer();
   const m = media(ITEMS[player.item]);
   const hasNext = player.idx < m.episodes.length - 1;
   updateElapsed();
   if (!$('mini').hidden) $('miniProg').style.width = player.dur ? Math.min(100, player.t / player.dur * 100) + '%' : '0%';
   // 单曲循环：播放器自己从头再播，这里只把页面的计时归零，不弹“下一集”
-  if (settings.loop) { if (player.dur && player.t >= player.dur + 1) player.t = 0; return; }
+  if (settings.loop) { if (player.dur && player.t >= player.dur) { saveProgress(); player.t = 0; } return; }
   if (player.dur && hasNext && !player.pulsed && player.t >= player.dur - 8) { player.pulsed = true; if (isHere()) $('nextBtn')?.classList.add('pulse'); }
-  if (player.dur && hasNext && settings.autoNext && !player.upShown && !player.endShown && player.t >= player.dur + 1) { player.upShown = true; startCountdown(); }
-  else if (player.dur && (!hasNext || !settings.autoNext) && !player.endShown && player.t >= player.dur + 1) { player.endShown = true; showEnd(hasNext); }
+  if (player.dur && player.t >= player.dur) {
+    clearInterval(player.tick);
+    saveProgress();
+    if (hasNext && settings.autoNext) { player.upShown = true; startCountdown(); }
+    else { player.endShown = true; showEnd(hasNext); }
+    updateElapsed();
+  }
 }
 
 function updateElapsed() {
-  const el = isHere() && $('elapsed'); if (!el) return;
-  el.textContent = player.dur ? `${fmtDur(player.t)} / ${fmtDur(player.dur)}` : fmtDur(player.t);
+  const bar = isHere() && $('watchTimer'); if (!bar) return;
+  bar.hidden = player.locked || player.endShown || player.upShown;
+  bar.querySelector('[data-confirm-play]').hidden = player.confirmed;
+  bar.querySelector('[data-replay]').hidden = player.confirmed;
+  bar.querySelector('[data-stop-play]').hidden = !player.confirmed;
+  $('elapsed').textContent = player.confirmed
+    ? '已计时 ' + fmtDur(player.t) + (player.dur ? ' / ' + fmtDur(player.dur) : '')
+    : settings.limit ? '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认' : '听到声音后请确认';
 }
 function updateQuota() {
   const q = isHere() && $('quota'); if (!q) return;
@@ -1889,13 +1943,14 @@ function cancelCountdown() {
   clearInterval(player.countdown);
   const el = document.querySelector('.up-next');
   if (el) { el.classList.remove('show'); setTimeout(() => el.remove(), 250); }
-  if (player.item != null && player.dur && player.t >= player.dur) { player.endShown = true; setTimeout(() => showEnd(true), 260); }
+  if (el && player.item != null) { player.endShown = true; showEnd(true); }
 }
 
 /* 到达每日上限：移除播放器，显示“今天的动画时间到啦” */
 function lockPlayer() {
   const box = $('player'); if (!box) return;
   player.locked = true;
+  clearInterval(player.tick);
   clearInterval(player.countdown);
   saveProgress();
   box.innerHTML = `<div class="lock">
@@ -1904,7 +1959,7 @@ function lockPlayer() {
     <p>明天再接着看吧。现在可以去听听儿歌、一起读本绘本。</p>
     <button class="btn btn-glass" type="button" data-unlock="1">家长：再看 15 分钟</button>
   </div><button class="fs-close" type="button" data-fs="1">${ic('i-shrink')}退出全屏</button>`;
-  updateQuota(); if (!$('mini').hidden) syncMini();
+  updateElapsed(); updateQuota(); if (!$('mini').hidden) syncMini();
 }
 async function unlockMore() {
   if (!(await askPin('输入家长密码', '再看 15 分钟'))) return;
@@ -1913,23 +1968,13 @@ async function unlockMore() {
   if (player.item != null) playItem(player.item, player.idx, { resume: true });
 }
 
-/* 浏览器拦截自动播放时，视频停在 0:00，要等用户点一下播放键才开始，而页面计时已经在走。
-   第一次点进播放器时（焦点进入 iframe，页面会收到 blur），如果这一集刚开始不久，就把计时从 0 重新算，
-   避免“自动下一集”提前出现。 */
-window.addEventListener('blur', () => setTimeout(() => {
-  const f = document.activeElement;
-  if (!f || f.tagName !== 'IFRAME' || !f.closest('#player') || player.item == null || player.touched) return;
-  player.touched = true; player.everStarted = true;
-  $('player').querySelector('.listen')?.classList.add('started', 'touched');   // 封面中间：▶ 换成声波动画，隐藏“没声音？”提示
-  if (player.t <= 90) { player.t = 0; updateElapsed(); }
-}, 0));
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
   document.querySelectorAll('[data-fs] span').forEach(sp => { sp.textContent = isFs() ? '退出全屏' : '全屏'; });
 }));
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { saveJSON('usage', use); saveProgress(); }
+  if (document.visibilityState === 'hidden') saveProgress();
 });
-window.addEventListener('pagehide', () => { saveJSON('usage', use); saveProgress(); });
+window.addEventListener('pagehide', saveProgress);
 
 /* ---------- toast ---------- */
 let toastTimer = 0;
@@ -2038,7 +2083,7 @@ function settingsGroups(inSheet) {
       ${inSheet ? `<div class="cell2"><span>今天已看</span><b>${fmtMin(use.sec)}${use.bonus ? `（已加时 ${fmtMin(use.bonus)}）` : ''}</b></div>` : ''}
       <button class="cell2 link" type="button" data-reset-today="1">今天重新计时</button>
     </div>
-    <p class="group-f">建议参考页面上各年龄段的屏幕时间建议。到时间后播放器会锁定，输入家长密码可以加 15 分钟。</p>
+    <p class="group-f">每集开播后点「开始计时」。B站不回传暂停或缓冲状态，计时按确认后的前台时间估算，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒，到达每日上限会锁定播放器。</p>
     <p class="group-h">播放</p>
     <div class="group">
       <label class="cell2"><span>自动播放下一集</span><input type="checkbox" class="switch" data-set="autoNext" ${settings.autoNext ? 'checked' : ''}></label>
@@ -2487,6 +2532,8 @@ document.addEventListener('click', e => {
   if (t.dataset.agePick) return openAgePicker();
   if (t.dataset.more) return go(JSON.parse(t.dataset.more));
   if (t.dataset.play) return playItem(Number(t.dataset.play));
+  if (t.dataset.confirmPlay) return confirmPlayback();
+  if (t.dataset.stopPlay) return stopPlayer();
   if (t.dataset.ep !== undefined) return playItem(view.value, Number(t.dataset.ep));
   if (t.dataset.next) { cancelCountdown(); return playItem(player.item, player.idx + 1); }
   if (t.dataset.cancelNext) return cancelCountdown();
