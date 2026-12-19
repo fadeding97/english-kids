@@ -12,6 +12,20 @@ node scripts/serve.mjs
 
 然后在浏览器打开 <http://localhost:5173>。需要 Node 18 以上，无其他依赖。
 
+## 移动端回归测试
+
+以下命令只用于开发测试。运行网站本身无需安装 Playwright。
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium webkit
+node scripts/test-mobile.cjs
+```
+
+脚本用独立的本地存储模拟手机触控、切换月龄、跨天和结课后的打卡，拦截外部播放器请求来测试加载失败与计时逻辑。上线前还需在 iPhone Safari 验证真实有声播放、横屏和切换集数。
+
+B 站外嵌播放器没有提供可依赖的播放和暂停通知。每集听到声音后点「开始计时」，确认前不写观看进度或自动跳集。设有家长时限时，未确认的预览最多保留 30 秒。确认后按页面在前台的时间估算，中途停止请点「停止播放」。
+
 ## 文件
 
 | 文件 | 作用 |

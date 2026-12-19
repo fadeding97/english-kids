@@ -272,7 +272,7 @@ function todayView() {
     <section class="td-phrase"><span class="td-tag">💬 今天一句</span><div><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></div></section>
     <section class="sec">
       <div class="td-sechead"><h2 class="sec-h">本周计划 · 第 ${T.weekN} 周</h2><button type="button" data-ch="plan">全部计划</button></div>
-      <button class="td-week" type="button" data-ch="plan"><span><b>主题：${esc(T.week.theme)}</b><small>${esc(T.week.en)}</small></span><em>${ws.days} / 7 天</em></button>
+      <button class="td-week" type="button" data-ch="plan"><span><b>主题：${esc(T.week.theme)}</b><small>${T.weekN > T.ws.length && !T.locked ? '主题复习' : esc(T.week.en)}</small></span><em>${ws.days} / 7 天</em></button>
     </section>
     ${recent.length ? `<section class="sec">${head('继续观看', { mode: 'me' })}${pagers('recent')}<div class="row sq" id="row-recent">${recent.map(({ it, p }) => {
       const m = media(it), e = m.episodes[p.ep] || m.episodes[0];
@@ -368,12 +368,12 @@ async function shareCard() {
 
 /* ---------- 计划（新版） ---------- */
 function planView2() {
-  const T = todayTasks(), pos = planPos(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
+  const pos = todayTasks(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
   const pct = Math.min(100, months / 72 * 100), vip = isVip(), wk = ws[pos.w];
   const dots = Array.from({ length: 7 }, (_, i) => {
     const t = addDays(pos.weekStart, i), isToday = t === midnight(), ok = dayDone(t);
     const lab = isToday ? '今天' : WEEKDAY[new Date(t).getDay()];
-    return `<div class="pw-day${isToday ? ' now' : ''}"><span>${lab}</span><i class="${ok ? 'ok' : isToday ? 'cur' : ''}">${ok ? ic('i-check') : isToday ? `${doneToday().length}/3` : ''}</i></div>`;
+    return `<div class="pw-day${isToday ? ' now' : ''}"><span>${lab}</span><i class="${ok ? 'ok' : isToday ? 'cur' : ''}">${ok ? ic('i-check') : isToday ? `${doneToday(pos).length}/3` : ''}</i></div>`;
   }).join('');
   // 每周的卡通图：这周单词里第一个有图的；没有就用星星
   const wkPic = w => { const x = (w.words || []).find(v => WORD_PIC[v]); return x ? pic(x) : pic('⭐'); };

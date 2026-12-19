@@ -26,6 +26,7 @@ test('播放器请求失败，不扣时、不覆盖旧记录、不跳集', async
   const prev = await playback(p);
   await enter(p);
   await p.clock.runFor(145000);
+  assert.deepEqual(await playback(p), prev);
   await p.reload();
   const now = await playback(p);
   assert.deepEqual(now, prev);
@@ -85,6 +86,8 @@ test('家长限时到点锁定，不能继续计时', async (p, frame) => {
 const finish = (p, n) => p.tap('[data-task-done="' + n + '"]');
 const changeAge = (p, months) => p.evaluate(m => setMonths(m), months);
 const done = p => p.evaluate(() => doneToday());
+// 切换阶段 400ms 后会预加载新词录音，等这一批请求解码完再刷新，避免中断 WebKit 的请求。
+const waitForAudio = p => p.waitForFunction(() => gameLines(GAME_FALLBACK).every(t => BUF.get(audioName(t))));
 
 test('月龄切换与刷新后任务独立，另一阶段做两件不能凑出一张贴纸', async p => {
   await enter(p);
@@ -93,11 +96,14 @@ test('月龄切换与刷新后任务独立，另一阶段做两件不能凑出�
   assert.deepEqual(await done(p), [0]);
   await changeAge(p, 64);
   assert.equal(await p.locator('.td-task.ok').count(), 0);
+  await waitForAudio(p);
   await p.reload();
   assert.deepEqual(await done(p), []);
+  await waitForAudio(p);
   await p.tap('[data-task="1"]');
   await finish(p, 1);
   await p.reload();
+  await waitForAudio(p);
   await p.tap('[data-task="2"]');
   await finish(p, 2);
   assert.deepEqual(await done(p), [1,2]);
@@ -176,6 +182,7 @@ test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p =
   await p.evaluate(() => logUse(60));
   await p.reload();
   assert.match(await p.innerText('.td-stk'), /1 \/ 7/);
+  assert.match(await p.innerText('.td-week small'), /主题复习/);
   assert.match(await p.innerText('.td-week'), /1 \/ 7 天/);
   assert.equal(await p.evaluate(() => streak()), 2);
   await p.tap('.tab[data-ch="plan"]');
@@ -207,6 +214,34 @@ test('耳机和循环开关在浅色、深色下均能看清', async p => {
       }
     }
   }
+});
+
+test('取消连播后不跳集，单曲循环仍受时长上限约束', async (p, frame) => {
+  frame.respond = true;
+  await enter(p);
+  await p.evaluate(() => { player.dur = 3; });
+  await confirm(p);
+  await p.clock.runFor(3200);
+  await p.tap('[data-cancel-next]');
+  await p.clock.runFor(7000);
+  assert.equal(await p.locator('.end-cover').isVisible(), true);
+  assert.equal((await playback(p)).episode, 0);
+  assert.equal((await playback(p)).seconds, 3);
+  await p.tap('#loopBtn');
+  await p.evaluate(() => { player.dur = 2; settings.limit = 15; use.sec = 894; });
+  await confirm(p);
+  await p.clock.runFor(7500);
+  assert.equal((await playback(p)).seconds, 900);
+  assert.equal(await p.locator('.lock').isVisible(), true);
+});
+
+test('隔夜未关闭的任务不能替新的一天打卡', async p => {
+  await enter(p);
+  await p.clock.setSystemTime(new Date('2026-03-02T04:00:00Z'));
+  await finish(p, 0);
+  await p.waitForSelector('.td-card');
+  assert.deepEqual(await done(p), []);
+  assert.equal(await p.locator('.td-task.ok').count(), 0);
 });
 
 async function suite(name, engine) {
