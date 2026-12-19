@@ -140,6 +140,22 @@ test('旧记录只绑定一次，历史、贴纸、同阶段进度保留', async
   assert.deepEqual(await done(p), [2]);
 });
 
+test('手机任务按钮中心能点到，底部不与导航重叠', async p => {
+  await enter(p);
+  for (const [width, height] of [[320,568],[375,667],[393,727],[430,740],[390,844],[390,664]]) {
+    await p.setViewportSize({width, height});
+    const box = await p.locator('.tk-done').boundingBox();
+    const bar = await p.locator('#tabbar').boundingBox();
+    assert.ok(box.y + box.height < bar.y, width + ' × ' + height + ' 按钮被遮挡');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  // 直接点屏幕坐标，避免 locator.tap() 自动滚动掩盖误触问题。
+  const box = await p.locator('.tk-done').boundingBox();
+  await p.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
+  await p.waitForSelector('[data-task-done="1"]');
+  assert.deepEqual(await done(p), [0]);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
