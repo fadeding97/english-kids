@@ -813,6 +813,7 @@ body.fun .group, body.fun .me .group, body.fun .me-card { background: var(--fun-
 body.fun .td-week { background: var(--fun-card); border-radius: 20px; box-shadow: 0 4px 0 rgba(120, 90, 50, .12); }
 body.fun .album .art.u { border-radius: 26px; box-shadow: 0 6px 0 color-mix(in srgb, var(--u) 70%, #000); }
 body.fun .player-bar .icon-btn { background: var(--fun-card); box-shadow: 0 3px 0 rgba(120, 90, 50, .14); }
+body.fun .player-bar .icon-btn[aria-pressed="true"] { background: #C8102E; color: #fff; }
 .share-img { width: 100%; border-radius: 16px; display: block; margin: 8px 0 12px; }
 .share-dl { width: 100%; height: 46px; }
 /* 计划（新版） */
@@ -1267,9 +1268,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/resources.js"></script>
 <script src="data/media.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js"></script>
+<script src="js/plan-app.js?v=mobile-fix-1"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js"></script>
+<script src="js/games.js?v=mobile-fix-1"></script>
 <script>
 
 const LINKS = {
@@ -1279,7 +1280,7 @@ const LINKS = {
   play: [['B站看示范', q => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(q)]],
 };
 const PACE = ['', '慢', '中', '快'];
-const APP_VERSION = '2026-11-19 啾啾图标加ABC v1';
+const APP_VERSION = '啾啾英语 · 移动端修复 v1';
 
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -1590,8 +1591,8 @@ function detailView() {
         <span class="src ${m.official ? 'official' : ''}">${m.official ? '官方账号' : '非官方上传'}</span>
         <span class="now" id="nowTitle"></span>
         <span class="quota" id="quota" hidden></span>
-        <button class="icon-btn" type="button" id="listenBtn" data-listen="1" aria-pressed="false">${ic('i-headphones')}<span>只听声音</span></button>
-        <button class="icon-btn" type="button" id="loopBtn" data-loop="1" aria-pressed="${!!settings.loop}" title="单曲循环">${ic('i-repeat')}<span>单曲循环</span></button>
+        <button class="icon-btn" type="button" id="listenBtn" data-listen="1" aria-label="只听声音" aria-pressed="false">${ic('i-headphones')}<span>只听声音</span></button>
+        <button class="icon-btn" type="button" id="loopBtn" data-loop="1" aria-label="单曲循环" aria-pressed="${!!settings.loop}" title="单曲循环">${ic('i-repeat')}<span>单曲循环</span></button>
         <button class="icon-btn" type="button" data-fs="1" title="全屏">${ic('i-expand')}<span>全屏</span></button>
         <button class="btn btn-gray sm" type="button" id="nextBtn" data-next="1">下一集${ic('i-right')}</button>
       </div>

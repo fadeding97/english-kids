@@ -189,6 +189,26 @@ test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p =
   assert.equal(await p.evaluate(() => weekStats(planPos()).days), 1);
 });
 
+test('耳机和循环开关在浅色、深色下均能看清', async p => {
+  await enter(p);
+  await p.tap('#loopBtn');
+  for (const theme of ['light','dark']) {
+    await p.evaluate(mode => document.documentElement.dataset.theme=mode, theme);
+    for (const id of ['listenBtn','loopBtn']) {
+      const btn = p.locator('#' + id);
+      for (const pressed of ['true','false']) {
+        assert.equal(await btn.getAttribute('aria-pressed'), pressed);
+        assert.ok(await btn.getAttribute('aria-label'));
+        await p.waitForTimeout(250);
+        const [ink,background] = await btn.evaluate(b =>
+          [getComputedStyle(b.querySelector('svg')).stroke, getComputedStyle(b).backgroundColor]);
+        assert.notEqual(ink,background);
+        await btn.tap();
+      }
+    }
+  }
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
