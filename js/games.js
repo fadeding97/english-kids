@@ -29,7 +29,7 @@ function gameWords() {
   // 本周的录音提前下载好（只下载一次），点卡片时马上出声
   const list = ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK;
   setTimeout(() => preloadVoices(gameLines(list)), 400);
-  return { theme: ws.length >= 3 ? `第 ${T.w + 1} 周 · ${T.week.theme}` : '小动物', words: ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK };
+  return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${T.week.theme}` : '小动物', words: ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK };
 }
 
 /* 啾啾的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。

@@ -8,6 +8,8 @@ const pstore = {
 };
 const DAY = 864e5;
 const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+// 用本地日历翻天，避免夏令时切换时重复或跳过一天。
+const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return midnight(d); };
 const dkey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const todayIso = () => dkey(midnight());
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
@@ -75,9 +77,11 @@ function planStart() {
 }
 function planPos() {
   const ws = weeksFor(planStage()), start = planStart();
-  const diff = Math.max(0, Math.round((midnight() - start) / DAY));
-  const w = Math.min(ws.length - 1, Math.floor(diff / 7));
-  return { ws, w, d: diff % 7, dayN: diff + 1, weekStart: start + w * 7 * DAY };
+  const today = midnight(), diff = Math.max(0, Math.round((today - start) / DAY));
+  // 学完最后一个主题后继续复习，打卡周期和周数仍按实际日期推进。
+  const weekN = Math.floor(diff / 7) + 1, d = diff % 7;
+  const w = Math.min(ws.length - 1, weekN - 1);
+  return { ws, w, weekN, d, dayN: diff + 1, weekStart: addDays(today, -d) };
 }
 const weekLocked = w => w >= PLAN_FREE_WEEKS && !isVip();
 
@@ -190,7 +194,7 @@ function awardSticker() {
 const stk = (x, cls = '') => x ? `<span class="stk ${cls}" style="--s:${STK[x.c % STK.length]}">${ic('i-star')}<b>${esc(String(x.w).toUpperCase())}</b></span>` : `<span class="stk stk-empty ${cls}"></span>`;
 function weekStickers(pos) {
   const s = stickers();
-  return Array.from({ length: 7 }, (_, i) => s[dkey(pos.weekStart + i * DAY)] || null);
+  return Array.from({ length: 7 }, (_, i) => s[dkey(addDays(pos.weekStart, i))] || null);
 }
 const BADGES = [[7, '一周小达人'], [14, '两周不间断'], [30, '一个月'], [100, '一百天']];
 function openStickers() {
@@ -207,8 +211,8 @@ function openStickers() {
 const dayDone = t => (checks()[dkey(t)] || []).length >= 3;
 function streak() {
   let n = 0, t = midnight();
-  if (!dayDone(t)) t -= DAY;
-  while (dayDone(t)) { n++; t -= DAY; }
+  if (!dayDone(t)) t = addDays(t, -1);
+  while (dayDone(t)) { n++; t = addDays(t, -1); }
   return n;
 }
 // 每天听英语的分钟数（播放器计时，主脚本每 5 秒写一次）
@@ -216,7 +220,7 @@ const useHist = () => pstore.get('use-hist', {});
 function logUse(sec) { const h = useHist(); h[todayIso()] = sec; pstore.set('use-hist', h); }
 function weekStats(pos) {
   const h = useHist(); let sec = 0, days = 0;
-  for (let i = 0; i < 7; i++) { const t = pos.weekStart + i * DAY; sec += h[dkey(t)] || 0; if (dayDone(t)) days++; }
+  for (let i = 0; i < 7; i++) { const t = addDays(pos.weekStart, i); sec += h[dkey(t)] || 0; if (dayDone(t)) days++; }
   return { min: Math.round(sec / 60), days };
 }
 
@@ -267,7 +271,7 @@ function todayView() {
     </section>
     <section class="td-phrase"><span class="td-tag">💬 今天一句</span><div><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></div></section>
     <section class="sec">
-      <div class="td-sechead"><h2 class="sec-h">本周计划 · 第 ${T.w + 1} 周</h2><button type="button" data-ch="plan">全部计划</button></div>
+      <div class="td-sechead"><h2 class="sec-h">本周计划 · 第 ${T.weekN} 周</h2><button type="button" data-ch="plan">全部计划</button></div>
       <button class="td-week" type="button" data-ch="plan"><span><b>主题：${esc(T.week.theme)}</b><small>${esc(T.week.en)}</small></span><em>${ws.days} / 7 天</em></button>
     </section>
     ${recent.length ? `<section class="sec">${head('继续观看', { mode: 'me' })}${pagers('recent')}<div class="row sq" id="row-recent">${recent.map(({ it, p }) => {
@@ -342,7 +346,7 @@ async function shareCard() {
   rr(60, 60, W - 120, H - 120, 56, '#FFF6E5');
   g.fillStyle = '#4A3200'; g.font = `800 64px ${F}`; g.fillText(`${profile.name || '宝宝'}的英语时间`, 120, 210);
   g.fillStyle = '#8A4B00'; g.font = `700 40px ${F}`; g.fillText(`第 ${T.dayN} 天 · 连续打卡 ${st} 天`, 120, 280);
-  const stats = [[Math.round(sec / 60), '今天（分钟）'], [st, '连续打卡'], [T.w + 1, '计划第几周']];
+  const stats = [[Math.round(sec / 60), '今天（分钟）'], [st, '连续打卡'], [T.weekN, '计划第几周']];
   stats.forEach(([v, l], i) => { const x = 120 + i * 290; rr(x, 350, 260, 240, 32, '#FFFFFF'); g.fillStyle = '#1D1D1F'; g.font = `800 96px ${F}`; g.textAlign = 'center'; g.fillText(String(v), x + 130, 480); g.fillStyle = '#6E6E73'; g.font = `500 32px ${F}`; g.fillText(l, x + 130, 545); g.textAlign = 'left'; });
   g.fillStyle = '#4A3200'; g.font = `700 44px ${F}`; g.fillText(`本周主题：${T.week.theme}`, 120, 700);
   g.font = `500 40px ${F}`; g.fillStyle = '#6E5A2E'; g.fillText((T.week.words || []).slice(0, 5).join(' · '), 120, 770);
@@ -367,7 +371,7 @@ function planView2() {
   const T = todayTasks(), pos = planPos(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
   const pct = Math.min(100, months / 72 * 100), vip = isVip(), wk = ws[pos.w];
   const dots = Array.from({ length: 7 }, (_, i) => {
-    const t = pos.weekStart + i * DAY, isToday = t === midnight(), ok = dayDone(t);
+    const t = addDays(pos.weekStart, i), isToday = t === midnight(), ok = dayDone(t);
     const lab = isToday ? '今天' : WEEKDAY[new Date(t).getDay()];
     return `<div class="pw-day${isToday ? ' now' : ''}"><span>${lab}</span><i class="${ok ? 'ok' : isToday ? 'cur' : ''}">${ok ? ic('i-check') : isToday ? `${doneToday().length}/3` : ''}</i></div>`;
   }).join('');
@@ -396,7 +400,7 @@ function planView2() {
     <div class="pw-days">${dots}</div>
   </section>
   <section class="pt2" style="--bg:${tbg};--deep:${tdeep}">
-    <div class="pt2-h"><span class="pt2-pic">${wkPic(wk)}</span><div><small>第 ${pos.w + 1} 周 · 本周主题</small><b>${esc(wk.theme)}</b></div></div>
+    <div class="pt2-h"><span class="pt2-pic">${wkPic(wk)}</span><div><small>第 ${pos.weekN} 周 · ${pos.weekN > ws.length ? '主题复习' : '本周主题'}</small><b>${esc(wk.theme)}</b></div></div>
     ${wk.words && wk.words.length ? `<div class="pt2-words">${wk.words.map(w => `<span style="background:${(WORD_PIC[w] ? gpal(w) : GPAL[0])[1]}">${esc(w)}</span>`).join('')}</div>` : ''}
     <p>家长重点：${esc(wk.focus)}</p>
     <div class="pt2-acts"><button type="button" data-ch="home">今天的 3 件事 ›</button>${wk.words && wk.words.some(v => WORD_PIC[v]) ? '<button type="button" data-go-game="listen">玩单词卡 ›</button>' : ''}</div>

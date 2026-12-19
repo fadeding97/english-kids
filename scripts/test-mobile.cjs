@@ -156,6 +156,39 @@ test('手机任务按钮中心能点到，底部不与导航重叠', async p => 
   assert.deepEqual(await done(p), [0]);
 });
 
+test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p => {
+  await changeAge(p,64);
+  assert.equal(await p.evaluate(() => planPos().ws.length), 6);
+  await p.clock.setSystemTime(new Date('2026-04-11T04:00:00Z'));
+  await p.reload();
+  const complete = async () => {
+    await enter(p);
+    for (let i=0; i<3; i++) await finish(p,i);
+    await p.waitForSelector('.dn');
+    assert.match(await p.innerText('.dn-row'), /再集 6 个/);
+  };
+  await complete();
+  await p.evaluate(() => logUse(300));
+  await p.clock.setSystemTime(new Date('2026-04-12T04:00:00Z'));
+  await p.reload();
+  assert.deepEqual(await p.evaluate(() => weekStats(planPos())), {days:0,min:0});
+  await complete();
+  await p.evaluate(() => logUse(60));
+  await p.reload();
+  assert.match(await p.innerText('.td-stk'), /1 \/ 7/);
+  assert.match(await p.innerText('.td-week'), /1 \/ 7 天/);
+  assert.equal(await p.evaluate(() => streak()), 2);
+  await p.tap('.tab[data-ch="plan"]');
+  assert.match(await p.innerText('.pt2-h'), /第 7 周 · 主题复习/);
+  assert.match(await p.innerText('.pw-top'), /听了 1 分钟/);
+  assert.equal(await p.locator('.pw-day.now .ok').count(), 1);
+  await p.clock.setSystemTime(new Date('2026-06-09T04:00:00Z'));
+  await p.reload();
+  assert.equal(await p.evaluate(() => planPos().dayN), 101);
+  await complete();
+  assert.equal(await p.evaluate(() => weekStats(planPos()).days), 1);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
