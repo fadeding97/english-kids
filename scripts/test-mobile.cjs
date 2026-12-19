@@ -7,7 +7,7 @@ const site = 'https://english.test/';
 const root = path.resolve(__dirname, '..');
 const start = new Date('2026-03-01T04:00:00Z');
 const cases = [];
-const test = (name, run) => cases.push({ name, run });
+const test = (name, run, url = site) => cases.push({ name, run, url });
 const enter = async p => {
   await p.tap('[data-task="0"]');
   await p.waitForSelector('#player iframe');
@@ -153,11 +153,13 @@ test('只听声音不允许静音起播，连播仍受家长限时约束', async
   assert.equal((await playback(p)).locked, true);
 });
 
-test('专辑链接只打开已有专辑，正常片长连播，手动选集和重试不沿用确认', async (p, frame) => {
-  frame.respond = true;
-  await p.goto(site + '?album=unknown');
+test('陌生专辑链接回到首页，不启动播放器', async p => {
   assert.equal(await p.evaluate(() => view.mode), 'home');
-  await p.goto(site + '?album=BV1DZ4y1p76Q');
+  assert.equal(await p.locator('#player iframe').count(), 0);
+}, site + '?album=unknown');
+
+test('专辑直达后正常片长连播，手动选集和重试不沿用确认', async (p, frame) => {
+  frame.respond = true;
   assert.equal(await p.textContent('.album-info .en'), 'Daily Routine English');
   assert.equal(await p.locator('#player iframe').count(), 0);
   await p.tap('[data-play]');
@@ -176,7 +178,7 @@ test('专辑链接只打开已有专辑，正常片长连播，手动选集和�
   await p.clock.runFor(3000);
   assert.equal(await p.evaluate(() => player.confirmed), false);
   assert.equal((await playback(p)).episode, 3);
-});
+}, site + '?album=BV1DZ4y1p76Q');
 
 test('等待连播加载时停止，迟到的网络响应不能启动新选集', async (p, frame) => {
   frame.respond = true;
@@ -377,7 +379,7 @@ test('隔夜未关闭的任务不能替新的一天打卡', async p => {
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
-    for (const {name: label, run} of cases) {
+    for (const {name: label, run, url} of cases) {
       const p = await browser.newPage({...devices['iPhone 14'], locale:'zh-CN', timezoneId:'Asia/Shanghai', reducedMotion:'reduce'});
       const errors = [], frame = {respond: false};
       p.setDefaultTimeout(6000);
@@ -394,7 +396,7 @@ async function suite(name, engine) {
       });
       try {
         await p.clock.install({time: start});
-        await p.goto(site);
+        await p.goto(url);
         await run(p, frame);
         assert.deepEqual(errors, []);
         console.log(name, 'PASS', label);
