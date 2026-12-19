@@ -51,25 +51,155 @@ test('空白 iframe 加载和聚焦不算播放，确认后才计时，停止后
   assert.equal(state.history['2026-03-01'], 5);
   assert.equal(state.progress.t, 5);
   await p.tap('[data-stop-play]');
+  // WebKit 的触摸派发可能跨过下一秒，以停止按钮生效时的读数为准。
+  const stopped = await playback(p);
   await p.clock.runFor(8000);
-  assert.equal((await playback(p)).seconds, 5);
+  assert.deepEqual(await playback(p), stopped);
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
-test('确认后可连播，倒计时和下一集等待确认期间不扣时', async (p, frame) => {
+test('第一集确认一次，连播三集不重复确认，倒计时不扣时，最后一集正常结束', async (p, frame) => {
   frame.respond = true;
+  await p.evaluate(() => { settings.listen = 'off'; });
+  await enter(p);
+  await p.evaluate(() => {
+    const eps = media(ITEMS[player.item]).episodes;
+    eps.length = 3;
+    player.dur = eps[1].duration = eps[2].duration = 6;
+  });
+  assert.equal(await p.textContent('#watchTimer [data-confirm-play]'), '开始连播');
+  await confirm(p);
+  for (let i = 1; i <= 2; i++) {
+    await p.clock.runFor(10200);
+    assert.equal((await playback(p)).seconds, i * 6);
+    assert.equal((await playback(p)).episode, i - 1);
+    await p.clock.runFor(1000);
+    await p.waitForFunction(ep => player.idx === ep && player.confirmed, i);
+    const iframe = p.locator('#player iframe');
+    const mobile = p.frameLocator('#player iframe').locator('button');
+    await mobile.waitFor();
+    if (p.context().browser().browserType().name() === 'chromium')
+      assert.equal(await mobile.evaluate(() => document.featurePolicy.allowsFeature('autoplay')), true);
+    const url = new URL(await iframe.getAttribute('src'));
+    assert.equal(url.searchParams.get('p'), String(i + 1));
+    assert.equal(url.searchParams.get('autoplay'), 'true');
+    assert.equal(url.searchParams.has('autoplayMode'), false);
+    assert.equal((await playback(p)).seconds, i * 6);
+  }
+  await p.clock.runFor(12500);
+  assert.equal((await playback(p)).seconds, 18);
+  assert.equal((await playback(p)).progress.ep, 2);
+  assert.equal(await p.locator('.end-cover').isVisible(), true);
+  assert.equal(await p.locator('.end-cover [data-next]').count(), 0);
+});
+
+test('下一集播放器无法连接时不扣时，允许手动恢复', async (p, frame) => {
+  frame.respond = true;
+  await p.evaluate(() => { settings.listen = 'off'; });
   await enter(p);
   await p.evaluate(() => { player.dur = 8; });
   await confirm(p);
+  frame.respond = false;
   await p.clock.runFor(15500);
   await p.waitForFunction(() => player.idx === 1);
   assert.equal((await playback(p)).seconds, 8);
   await p.clock.runFor(6000);
   assert.equal((await playback(p)).seconds, 8);
   assert.equal((await playback(p)).progress.ep, 0);
+  frame.respond = true;
+  await p.tap('#watchTimer [data-replay]');
   await confirm(p);
   await p.clock.runFor(5000);
   assert.equal((await playback(p)).progress.ep, 1);
+});
+
+test('关闭自动播放时不换集，倒计时途中也能关闭', async (p, frame) => {
+  frame.respond = true;
+  await enter(p);
+  await p.evaluate(() => { player.dur = 2; });
+  await confirm(p);
+  await p.clock.runFor(3100);
+  assert.equal(await p.locator('.up-next').isVisible(), true);
+  await p.evaluate(() => settingsChange({target: {dataset: {set: 'autoNext'}, checked: false}}));
+  await p.clock.runFor(7000);
+  assert.equal((await playback(p)).episode, 0);
+  await p.tap('.end-cover [data-next]');
+  assert.equal(await p.textContent('#watchTimer [data-confirm-play]'), '开始计时');
+  await p.evaluate(() => { player.dur = 2; });
+  await confirm(p);
+  await p.clock.runFor(8100);
+  assert.equal((await playback(p)).episode, 1);
+  assert.equal((await playback(p)).seconds, 4);
+});
+
+test('只听声音不允许静音起播，连播仍受家长限时约束', async (p, frame) => {
+  frame.respond = true;
+  await p.evaluate(() => { settings.listen = 'on'; settings.limit = 15; use.sec = 892; });
+  await enter(p);
+  await p.evaluate(() => { player.dur = 2; });
+  await confirm(p);
+  await p.clock.runFor(3300);
+  await p.tap('.up-next [data-next]');
+  await p.waitForFunction(() => player.idx === 1);
+  assert.match(await p.locator('#player iframe').getAttribute('src'), /autoplayMode=unmuted/);
+  if (p.context().browser().browserType().name() === 'webkit') {
+    await p.clock.runFor(4000);
+    assert.equal((await playback(p)).seconds, 894);
+    await p.frameLocator('#player iframe').locator('button').tap({force:true});
+  }
+  await p.waitForFunction(() => player.confirmed);
+  await p.clock.runFor(10000);
+  assert.equal((await playback(p)).seconds, 900);
+  assert.equal((await playback(p)).locked, true);
+});
+
+test('专辑链接只打开已有专辑，正常片长连播，手动选集和重试不沿用确认', async (p, frame) => {
+  frame.respond = true;
+  await p.goto(site + '?album=unknown');
+  assert.equal(await p.evaluate(() => view.mode), 'home');
+  await p.goto(site + '?album=BV1DZ4y1p76Q');
+  assert.equal(await p.textContent('.album-info .en'), 'Daily Routine English');
+  assert.equal(await p.locator('#player iframe').count(), 0);
+  await p.tap('[data-play]');
+  await confirm(p);
+  for (let i = 1; i <= 2; i++) {
+    const duration = await p.evaluate(() => player.dur);
+    await p.clock.runFor((duration + 5) * 1000 + 100);
+    await p.waitForFunction(ep => player.idx === ep && player.confirmed, i);
+    assert.equal(await p.getAttribute('#biliLink', 'href'), 'https://www.bilibili.com/video/BV1DZ4y1p76Q?p=' + (i + 1));
+  }
+  await p.tap('#watchTimer [data-replay]');
+  await p.clock.runFor(3000);
+  assert.equal(await p.evaluate(() => player.confirmed), false);
+  await confirm(p);
+  await p.tap('[data-ep="3"]');
+  await p.clock.runFor(3000);
+  assert.equal(await p.evaluate(() => player.confirmed), false);
+  assert.equal((await playback(p)).episode, 3);
+});
+
+test('等待连播加载时停止，迟到的网络响应不能启动新选集', async (p, frame) => {
+  frame.respond = true;
+  await p.evaluate(() => { settings.listen = 'off'; });
+  await enter(p);
+  await confirm(p);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await p.route('https://player.bilibili.com/**', async route => {
+    if (route.request().method() === 'HEAD') await pending;
+    return route.fallback();
+  });
+  const head = p.waitForRequest(req => req.method() === 'HEAD');
+  await p.tap('#nextBtn');
+  await head;
+  await p.tap('#watchTimer [data-stop-play]');
+  assert.equal(await p.locator('#player iframe').count(), 0);
+  await p.tap('[data-ep="2"]');
+  release();
+  await p.clock.runFor(4000);
+  assert.equal((await playback(p)).episode, 2);
+  assert.equal(await p.evaluate(() => player.confirmed), false);
+  assert.equal(await p.evaluate(() => player.t), 0);
 });
 
 test('家长限时到点锁定，不能继续计时', async (p, frame) => {
@@ -255,7 +385,9 @@ async function suite(name, engine) {
       await p.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin === 'https://player.bilibili.com' && frame.respond)
-          return route.fulfill({contentType:'text/html', body:'<!doctype html><button>播放</button>'});
+          return route.fulfill({contentType:'text/html', body:'<script>location.replace("https://www.bilibili.com/blackboard/webplayer/mbplayer.html" + location.search)</script>'});
+        if (url.origin === 'https://www.bilibili.com' && frame.respond)
+          return route.fulfill({contentType:'text/html', body:'<!doctype html><style>body{margin:0}button{width:100vw;height:100vh}</style><button>播放</button>'});
         if (url.origin + '/' !== site) return route.abort();
         const file = url.pathname === '/' ? '/index.html' : url.pathname;
         return route.fulfill({path: path.join(root, file)});

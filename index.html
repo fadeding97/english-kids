@@ -1280,7 +1280,7 @@ const LINKS = {
   play: [['B站看示范', q => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(q)]],
 };
 const PACE = ['', '慢', '中', '快'];
-const APP_VERSION = '啾啾英语 · 移动端修复 v1';
+const APP_VERSION = '啾啾英语 · 移动端修复 v2';
 
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -1581,7 +1581,7 @@ function detailView() {
   const kid = !!settings.kid;
   const actions = m
     ? `<button class="btn btn-accent" type="button" data-play="${it.id}">${ic('i-play')}${progress[it.n] ? (m.episodes.length > 1 ? `继续播放 · 第 ${progress[it.n].ep + 1} 集` : '继续播放') : '播放'}</button>
-       <a class="btn btn-gray" href="https://www.bilibili.com/video/${m.bvid}" target="_blank" rel="noopener">在 B站打开</a>${it.t === 'book' ? `<a class="btn btn-gray" href="${LINKS.book[0][1](it.q)}" target="_blank" rel="noopener">买这本书</a>` : ''}`
+       <a class="btn btn-gray" id="biliLink" href="https://www.bilibili.com/video/${m.bvid}" target="_blank" rel="noopener">在 B站打开</a>${it.t === 'book' ? `<a class="btn btn-gray" href="${LINKS.book[0][1](it.q)}" target="_blank" rel="noopener">买这本书</a>` : ''}`
     : LINKS[it.t].map(([l, fn], i) =>
         `<a class="btn ${i ? 'btn-gray' : 'btn-accent'}" href="${fn(it.q)}" target="_blank" rel="noopener">${i ? '' : ic('i-play')}${l}</a>`).join('');
   return `<button class="back" type="button" data-back="1">${ic('i-left')}${esc(kid ? '返回' : backLabel)}</button>
@@ -1629,7 +1629,7 @@ function detailView() {
 /* ---------- player ----------
    用 B站官方嵌入播放器（借鉴 KidsTube）：关弹幕、自动播放；顶部加透明遮挡，避免孩子点标题跳去 B站。
    跨域 iframe 的 load、焦点和自动播放请求都不能证明视频在播放。
-   每集等用户确认后才估算前台时间，未确认时不写进度、不扣额度、不连播：
+   首集由用户选择开始计时或连播。仅在同一专辑连续切换时沿用这次授权，按片长估算前台时间：
    - 估算播完 → 倒计时自动播下一集（可取消）；
    - 记录看到第几集、第几秒 → 下次接着看；
    - 累计今日观看时长 → 到达家长设定的上限就锁定播放器。 */
@@ -1652,12 +1652,17 @@ function rollDay() { if (use.day !== todayKey()) { use = { day: todayKey(), sec:
 const limitSec = () => settings.limit ? settings.limit * 60 + use.bonus : Infinity;
 const remaining = () => limitSec() - use.sec;
 
-const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false, confirmed: false, waiting: 0 };
-function biliEmbed(e, t) {
+const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false, confirmed: false, continuing: false, waiting: 0 };
+function canAutoNext() {
+  return settings.autoNext && !settings.loop && player.item != null && player.dur > 0 &&
+    player.idx + 1 < media(ITEMS[player.item]).episodes.length;
+}
+function biliEmbed(e) {
   // 手机上 B站会跳到另一个手机版播放器：它只认 p（不认 page）、布尔值只认 true（不认 1），所以两种写法都带上。
-  // autoplayMode=unmuted：iPhone 不让有声自动播时，不退回静音播放；loop=true：播放器自己单曲循环（iPhone 实测可用）
+  // 连播视频先尝试有声，浏览器拦截时允许 B站退回静音播放。只听声音时不能静音空播。
+  const sound = player.continuing && !player.listen ? '&hasMuteButton=true' : '&autoplayMode=unmuted';
   const p = e.page || 1;
-  return `https://player.bilibili.com/player.html?bvid=${e.bvid}&page=${p}&p=${p}&autoplay=true&autoplayMode=unmuted${settings.loop ? '&loop=true' : ''}&danmaku=0&danmakuClosed=true&high_quality=1&isOutside=true`;
+  return `https://player.bilibili.com/player.html?bvid=${e.bvid}&page=${p}&p=${p}&autoplay=true${sound}${settings.loop ? '&loop=true' : ''}&danmaku=0&danmakuClosed=true&high_quality=1&isOutside=true`;
 }
 function saveProgress() {
   if (player.item == null || !player.confirmed || player.t <= 0) return;
@@ -1674,7 +1679,7 @@ function stopPlayer() {
     document.querySelector('.album')?.classList.remove('playing');
   }
   clearInterval(player.tick); clearInterval(player.countdown);
-  player.item = null; player.locked = false;
+  player.item = null; player.locked = false; player.continuing = false; player.confirmed = false;
   const box = $('player'); box.innerHTML = ''; box.classList.remove('pseudo-fs'); document.body.classList.remove('fs-lock');
   placePlayer();
 }
@@ -1723,6 +1728,7 @@ function syncDock() {
   if (!isHere()) return;
   const m = media(ITEMS[player.item]), e = m.episodes[player.idx];
   $('nowTitle').textContent = m.episodes.length > 1 ? `第 ${player.idx + 1} 集 · ${e.title}` : e.title;
+  $('biliLink').href = `https://www.bilibili.com/video/${e.bvid}?p=${e.page || 1}`;
   $('nextBtn').hidden = player.idx >= m.episodes.length - 1;
   document.querySelectorAll('.ep').forEach(b => b.setAttribute('aria-current', String(Number(b.dataset.ep) === player.idx)));
   const b = $('listenBtn');
@@ -1731,7 +1737,7 @@ function syncDock() {
   updateElapsed(); updateQuota();
 }
 
-function playItem(id, idx, { resume = false, instant = false } = {}) {
+function playItem(id, idx, { resume = false, instant = false, continuing = false } = {}) {
   const it = ITEMS[id], m = media(it);
   if (!m) return;
   const saved = progress[it.n];
@@ -1745,14 +1751,14 @@ function playItem(id, idx, { resume = false, instant = false } = {}) {
   // 续播：B站外嵌播放器无法可靠地从指定秒数开始（未登录时只给试看片段，带起始时间会直接跳到片尾），
   // 所以按“集”续播，并提示上次看到的位置，家长可以拖动进度条。
   const lastPos = resume && saved && saved.ep === idx && saved.t > 15 && (!e.duration || saved.t < e.duration - 20) ? saved.t : 0;
-  const startAt = 0;
   const mount = () => {
     saveProgress();
     rollDay();
     const sameItem = player.item === id;
     clearInterval(player.tick); clearInterval(player.countdown);
     if (wrap) { wrap.hidden = false; document.querySelector('.album')?.classList.add('playing'); }
-    player.item = id; player.idx = idx; player.t = startAt; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
+    player.continuing = continuing && sameItem && idx === player.idx + 1 && player.confirmed && canAutoNext();
+    player.item = id; player.idx = idx; player.t = 0; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
     player.confirmed = false; player.waiting = 0;
     if (!sameItem) player.listen = wantListen(it);
     $('nextBtn')?.classList.remove('pulse');
@@ -1760,14 +1766,16 @@ function playItem(id, idx, { resume = false, instant = false } = {}) {
     placePlayer();
     if (remaining() <= 0) { lockPlayer(); return; }
     const sandbox = settings.strict ? ' sandbox="allow-scripts allow-same-origin allow-presentation allow-storage-access-by-user-activation"' : '';
-    box.innerHTML = `<iframe src="${esc(biliEmbed(e, startAt))}" title="${esc(e.title)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+    // 手机版从 player.bilibili.com 跳到 www.bilibili.com，默认的 iframe 权限只覆盖原地址。
+    box.innerHTML = `<iframe src="${esc(biliEmbed(e))}" title="${esc(e.title)}" allow="autoplay 'src' https://www.bilibili.com; fullscreen 'src' https://www.bilibili.com; encrypted-media; picture-in-picture"
       allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"${sandbox}></iframe><div class="shield" aria-hidden="true"></div><div class="dm-block" aria-hidden="true"></div>
-      <button class="btn btn-accent fs-confirm" type="button" data-confirm-play="1">已播放，开始计时</button>
+      <button class="btn btn-accent fs-confirm" type="button" data-confirm-play="1">${confirmLabel()}</button>
       <button class="fs-close" type="button" data-fs="1">${ic('i-shrink')}退出全屏</button><span class="fs-rotate">横过手机看，画面更大，状态栏也会隐藏</span>`;
     applyListen();
     if (lastPos) toast(`上次看到 ${fmtDur(lastPos)}，可以拖动进度条接着看`, 4200);
     updateQuota();
     player.tick = setInterval(onTick, 1000);
+    if (player.continuing && !needsSoundTap()) prepareContinuation(box.querySelector('iframe'));
   };
   if (first) {
     // 第一次播放：专辑封面平滑“变成”播放器
@@ -1807,7 +1815,7 @@ function applyListen() {
 function toggleLoop() {
   settings.loop = !settings.loop; saveJSON('settings', settings);
   syncDock();
-  toast(settings.loop ? '单曲循环已打开' : '单曲循环已关闭');
+  toast(settings.loop ? '单曲循环已打开，将重复播放本集' : '单曲循环已关闭');
   if (player.item != null && !player.locked) playItem(player.item, player.idx, { instant: true });
 }
 function toggleListen() { player.listen = !player.listen; applyListen(); }
@@ -1854,6 +1862,43 @@ async function exitKid() {
   go({ mode: 'home' });
 }
 
+function confirmLabel() {
+  if (player.continuing) return '继续计时';
+  return canAutoNext() ? '开始连播' : '开始计时';
+}
+function nextEpisode() {
+  if (player.item == null || player.locked || player.idx + 1 >= media(ITEMS[player.item]).episodes.length) return;
+  playItem(player.item, player.idx + 1, { instant: true, continuing: !player.endShown });
+}
+// Safari 通常会拦截新 iframe 的有声播放。在只听声音模式保留原生播放键，等用户操作。
+const needsSoundTap = () => player.listen && navigator.vendor?.startsWith('Apple');
+async function prepareContinuation(frame) {
+  // Chromium 在 iframe 网络错误时也可能触发 load。额外检查播放器地址是否可达，
+  // 这两个信号只用于延后已获同意的连播计时，不能判定 B站视频是否实际出声。
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), 10000);
+  try {
+    await Promise.all([
+      new Promise(resolve => frame.addEventListener('load', resolve, { once: true })),
+      fetch(frame.src, { method: 'HEAD', mode: 'no-cors', credentials: 'omit', signal: abort.signal })
+    ]);
+    if (!frame.isConnected || !player.continuing || !settings.autoNext || settings.loop || !navigator.onLine || needsSoundTap()) return;
+    confirmPlayback();
+  } catch {
+    // 无法连接时仍可手动重试或在听到声音后确认。
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+// 跨域播放器内的触摸不会冒泡到本页。仅在已授权连播且用户主动点入当前播放器时继续。
+window.addEventListener('blur', () => {
+  if (!player.continuing || player.confirmed || !needsSoundTap()) return;
+  const frame = $('player').querySelector('iframe');
+  setTimeout(() => {
+    if (frame?.isConnected && document.activeElement === frame && document.hasFocus() && navigator.userActivation?.isActive &&
+        navigator.onLine && player.continuing && settings.autoNext && !settings.loop) confirmPlayback();
+  }, 0);
+});
 function confirmPlayback() {
   if (player.confirmed || player.locked || !$('player').querySelector('iframe')) return;
   rollDay();
@@ -1864,6 +1909,7 @@ function confirmPlayback() {
   clearInterval(player.tick);
   player.tick = setInterval(onTick, 1000);
   syncDock();
+  if (!$('mini').hidden) syncMini();
 }
 function onTick() {
   if (player.item == null || player.locked || player.endShown || player.upShown || document.visibilityState !== 'visible') return;
@@ -1891,7 +1937,7 @@ function onTick() {
   if (player.dur && player.t >= player.dur) {
     clearInterval(player.tick);
     saveProgress();
-    if (hasNext && settings.autoNext) { player.upShown = true; startCountdown(); }
+    if (canAutoNext()) { player.upShown = true; startCountdown(); }
     else { player.endShown = true; showEnd(hasNext); }
     updateElapsed();
   }
@@ -1900,12 +1946,21 @@ function onTick() {
 function updateElapsed() {
   const bar = isHere() && $('watchTimer'); if (!bar) return;
   bar.hidden = player.locked || player.endShown || player.upShown;
-  bar.querySelector('[data-confirm-play]').hidden = player.confirmed;
-  bar.querySelector('[data-replay]').hidden = player.confirmed;
-  bar.querySelector('[data-stop-play]').hidden = !player.confirmed;
-  $('elapsed').textContent = player.confirmed
-    ? '已计时 ' + fmtDur(player.t) + (player.dur ? ' / ' + fmtDur(player.dur) : '')
-    : settings.limit ? '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认' : '听到声音后请确认';
+  const confirm = bar.querySelector('[data-confirm-play]');
+  confirm.hidden = player.confirmed;
+  if (!player.confirmed) confirm.textContent = confirmLabel();
+  bar.querySelector('[data-replay]').hidden = player.confirmed && !player.continuing;
+  bar.querySelector('[data-stop-play]').hidden = !player.confirmed && !player.continuing;
+  const elapsed = $('elapsed');
+  if (!player.confirmed) {
+    if (settings.limit) elapsed.textContent = '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认';
+    else if (player.continuing && needsSoundTap()) elapsed.textContent = '没声音？点封面中央 ▶';
+    else elapsed.textContent = canAutoNext() ? '听到声音后点一次，按片长切换' : '听到声音后请确认';
+  } else if (player.continuing && !player.listen && player.t < 8) {
+    elapsed.textContent = '没声音？点播放器的音量键';
+  } else {
+    elapsed.textContent = (canAutoNext() ? '连播中 ' : '已计时 ') + fmtDur(player.t) + (player.dur ? ' / ' + fmtDur(player.dur) : '');
+  }
 }
 function updateQuota() {
   const q = isHere() && $('quota'); if (!q) return;
@@ -1929,10 +1984,11 @@ function startCountdown() {
   box.appendChild(el);
   requestAnimationFrame(() => el.classList.add('show'));
   player.countdown = setInterval(() => {
+    if (!canAutoNext()) return cancelCountdown();
     if (document.visibilityState !== 'visible') return;
     n -= 1;
     const c = $('upCount'); if (c) c.textContent = n;
-    if (n <= 0) { clearInterval(player.countdown); playItem(player.item, player.idx + 1); }
+    if (n <= 0) nextEpisode();
   }, 1000);
 }
 /* 播完了（最后一集，或关闭了自动下一集）：盖住 B站结尾的推荐视频 */
@@ -1949,7 +2005,7 @@ function cancelCountdown() {
   clearInterval(player.countdown);
   const el = document.querySelector('.up-next');
   if (el) { el.classList.remove('show'); setTimeout(() => el.remove(), 250); }
-  if (el && player.item != null) { player.endShown = true; showEnd(true); }
+  if (el && player.item != null) { player.upShown = false; player.endShown = true; showEnd(true); }
 }
 
 /* 到达每日上限：移除播放器，显示“今天的动画时间到啦” */
@@ -2089,7 +2145,7 @@ function settingsGroups(inSheet) {
       ${inSheet ? `<div class="cell2"><span>今天已看</span><b>${fmtMin(use.sec)}${use.bonus ? `（已加时 ${fmtMin(use.bonus)}）` : ''}</b></div>` : ''}
       <button class="cell2 link" type="button" data-reset-today="1">今天重新计时</button>
     </div>
-    <p class="group-f">每集开播后点「开始计时」。B站不回传暂停或缓冲状态，计时按确认后的前台时间估算，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒，到达每日上限会锁定播放器。</p>
+    <p class="group-f">听到声音后点「开始连播」或「开始计时」。连播按片长和前台时间估算，片尾倒计时 5 秒可取消。B站不回传暂停或缓冲状态，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒，到达每日上限会锁定播放器。</p>
     <p class="group-h">播放</p>
     <div class="group">
       <label class="cell2"><span>自动播放下一集</span><input type="checkbox" class="switch" data-set="autoNext" ${settings.autoNext ? 'checked' : ''}></label>
@@ -2097,7 +2153,7 @@ function settingsGroups(inSheet) {
       <div class="cell2"><span>只听声音</span>
         <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['auto', '自动'], ['on', '总是'], ['off', '关闭']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
     </div>
-    <p class="group-f">严格模式会阻止播放器里所有跳转链接，如果开启后视频无法播放，请关闭它。“只听声音”选自动时，18 个月以下的宝宝听儿歌只放声音、不看画面；播放时也可以随时切换。</p>
+    <p class="group-f">单曲循环开启时会重复本集。手机限制自动出声时，可点播放器音量键，或在「只听声音」时点封面中央。只听声音选「自动」时，18 个月以下的宝宝听儿歌默认隐藏画面。严格模式会阻止播放器里的跳转链接，如果视频无法播放，请关闭它。</p>
     <p class="group-h">儿童模式</p>
     <div class="group">
       <label class="cell2"><span>儿童模式</span><input type="checkbox" class="switch" data-set="kid" ${settings.kid ? 'checked' : ''}></label>
@@ -2146,6 +2202,15 @@ async function settingsClick(b, refresh, root) {
 function settingsChange(e) {
     const k = e.target.dataset.set; if (!k) return;
     settings[k] = e.target.checked; saveJSON('settings', settings);
+    if (k === 'autoNext' && player.item != null) {
+      if (!settings.autoNext) {
+        player.continuing = false;
+        if (player.upShown) cancelCountdown();
+      }
+      const button = $('player').querySelector('.fs-confirm');
+      if (button) button.textContent = confirmLabel();
+      updateElapsed();
+    }
     if (k === 'kid' && settings.kid) { closeSheet(true); meUnlocked = false; toast('已进入儿童模式'); navStack = []; go({ mode: 'home' }); }
 }
 
@@ -2541,7 +2606,7 @@ document.addEventListener('click', e => {
   if (t.dataset.confirmPlay) return confirmPlayback();
   if (t.dataset.stopPlay) return stopPlayer();
   if (t.dataset.ep !== undefined) return playItem(view.value, Number(t.dataset.ep));
-  if (t.dataset.next) { cancelCountdown(); return playItem(player.item, player.idx + 1); }
+  if (t.dataset.next) return nextEpisode();
   if (t.dataset.cancelNext) return cancelCountdown();
   if (t.dataset.replay) return playItem(player.item, player.idx);
   if (t.dataset.miniClose) return stopPlayer();
@@ -2608,5 +2673,11 @@ function onSearch(v, fromMobile) {
 $('q').addEventListener('input', e => onSearch(e.target.value, false));
 document.addEventListener('input', e => { if (e.target.id === 'mq') onSearch(e.target.value, true); });
 
+// 只允许链接到本站已有专辑。保持家长设置，等用户点播放才加载播放器。
+const albumId = new URLSearchParams(location.search).get('album');
+if (albumId && !settings.kid && !settings.elder) {
+  const item = ITEMS.find(it => media(it)?.bvid === albumId);
+  if (item) view = { mode: 'detail', value: item.id };
+}
 render();
 </script>
