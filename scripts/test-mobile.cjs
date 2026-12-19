@@ -58,9 +58,13 @@ test('空白 iframe 加载和聚焦不算播放，确认后才计时，停止后
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
-test('连播三集都请求出声，WebKit 等播放键再计时，等待期间不扣时，末集结束', async (p, frame) => {
+test('开启等我点播放时连播三集都请求出声，WebKit 等待期间不扣时，末集结束', async (p, frame) => {
   frame.respond = true;
-  await p.evaluate(() => { settings.listen = 'off'; });
+  await p.evaluate(() => {
+    settings.listen = 'off';
+    settingsChange({target: {dataset: {set: 'waitForSound'}, checked: true}});
+  });
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.settings).waitForSound), true);
   await enter(p);
   await p.evaluate(() => {
     const eps = media(ITEMS[player.item]).episodes;
@@ -174,16 +178,20 @@ test('专辑直达后正常片长连播，手动选集和重试不沿用确认',
   assert.equal(await p.textContent('.album-info .en'), 'Daily Routine English');
   assert.equal(await p.locator('#player iframe').count(), 0);
   await p.tap('[data-play]');
+  assert.match(await p.getAttribute('#player iframe', 'src'), /muted=false&autoplayMode=unmuted/);
   await confirm(p);
   for (let i = 1; i <= 2; i++) {
     const duration = await p.evaluate(() => player.dur);
     await p.clock.runFor((duration + 5) * 1000 + 100);
     await p.waitForFunction(ep => player.idx === ep, i);
-    if (p.context().browser().browserType().name() === 'webkit') {
-      assert.equal(await p.textContent('#watchTimer [data-confirm-play]'), '已听到声音');
-      await confirm(p);
-    }
     await p.waitForFunction(ep => player.idx === ep && player.confirmed, i);
+    const url = new URL(await p.getAttribute('#player iframe', 'src'));
+    const apple = p.context().browser().browserType().name() === 'webkit';
+    assert.equal(url.searchParams.get('autoplay'), 'true');
+    assert.equal(url.searchParams.get('muted'), String(apple));
+    assert.equal(url.searchParams.get('autoplayMode'), apple ? 'muted' : 'unmuted');
+    assert.equal(await p.locator('.sound-hint').count(), 0);
+    if (apple) assert.match(await p.textContent('#elapsed'), /喇叭/);
     assert.equal(await p.getAttribute('#biliLink', 'href'), 'https://www.bilibili.com/video/BV1DZ4y1p76Q?p=' + (i + 1));
   }
   await p.tap('#watchTimer [data-replay]');
@@ -315,6 +323,7 @@ test('手机任务按钮中心能点到，底部不与导航重叠', async p => 
 
 test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p => {
   await changeAge(p,64);
+  await waitForAudio(p);
   assert.equal(await p.evaluate(() => planPos().ws.length), 6);
   await p.clock.setSystemTime(new Date('2026-04-11T04:00:00Z'));
   await p.reload();
