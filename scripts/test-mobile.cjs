@@ -82,6 +82,64 @@ test('家长限时到点锁定，不能继续计时', async (p, frame) => {
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
+const finish = (p, n) => p.tap('[data-task-done="' + n + '"]');
+const changeAge = (p, months) => p.evaluate(m => setMonths(m), months);
+const done = p => p.evaluate(() => doneToday());
+
+test('月龄切换与刷新后任务独立，另一阶段做两件不能凑出一张贴纸', async p => {
+  await enter(p);
+  await finish(p, 0);
+  await p.reload();
+  assert.deepEqual(await done(p), [0]);
+  await changeAge(p, 64);
+  assert.equal(await p.locator('.td-task.ok').count(), 0);
+  await p.reload();
+  assert.deepEqual(await done(p), []);
+  await p.tap('[data-task="1"]');
+  await finish(p, 1);
+  await p.reload();
+  await p.tap('[data-task="2"]');
+  await finish(p, 2);
+  assert.deepEqual(await done(p), [1,2]);
+  assert.deepEqual(await p.evaluate(() => [streak(), stickers()]), [0,{}]);
+  await p.reload();
+  await changeAge(p, 13);
+  assert.deepEqual(await done(p), [0]);
+  await changeAge(p, 64);
+  assert.deepEqual(await done(p), [1,2]);
+  await enter(p);
+  await finish(p, 0);
+  assert.equal(await p.locator('.dn').count(), 1);
+  await p.reload();
+  await changeAge(p, 13);
+  assert.deepEqual(await done(p), [0]);
+  assert.deepEqual(await p.evaluate(() => [streak(), Object.keys(stickers()).length]), [1,1]);
+});
+
+test('旧记录只绑定一次，历史、贴纸、同阶段进度保留', async p => {
+  const legacy = {'2026-02-28':[0,1,2], '2026-03-01':[0,2]};
+  await p.evaluate(data => {
+    localStorage.checks = JSON.stringify(data);
+    localStorage.stickers = JSON.stringify({'2026-02-28':{w:'hello',c:1}});
+  }, legacy);
+  await p.reload();
+  await changeAge(p, 64);
+  assert.deepEqual(await done(p), []);
+  await changeAge(p, 14);
+  assert.deepEqual(await done(p), [0,2]);
+  assert.deepEqual(await p.evaluate(() => checks()), legacy);
+  assert.deepEqual(await p.evaluate(() => [streak(),stickers()['2026-02-28'].w]), [1,'hello']);
+  await p.evaluate(() => { profile.env = '双语家庭'; render(); });
+  assert.deepEqual(await done(p), []);
+  await p.evaluate(() => {
+    profile.env = '';
+    const day = pstore.get('series-day');
+    day.eps['Super Simple Songs'] = 1;
+    pstore.set('series-day', day);
+  });
+  assert.deepEqual(await done(p), [2]);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {

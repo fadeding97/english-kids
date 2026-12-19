@@ -125,18 +125,37 @@ function todayTasks() {
     let name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
     const bare = !/[A-Za-z一-龥]/.test(name) || /^S\d+\s*E\d+/i.test(name) || name.toLowerCase() === it.n.toLowerCase();
     if (bare) name = it.cn;   // 集名只有编号时，就显示系列名
-    return { k, t: it.t, label, min, it, ep, name, from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
+    const key = JSON.stringify([planStage(), it.n, eps[ep].bvid, eps[ep].page || 1]);
+    return { k, key, t: it.t, label, min, it, ep, name, from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
   });
   return Object.assign({}, pos, { week, locked, tasks });
 }
 
 /* ---------- 打卡 ---------- */
 const checks = () => pstore.get('checks', {});
-const doneToday = () => checks()[todayIso()] || [];
-function markDone(k) {
-  const c = checks(), d = c[todayIso()] || [];
-  if (!d.includes(k)) d.push(k);
-  c[todayIso()] = d; pstore.set('checks', c);
+// checks 仍保存每天单个阶段的最佳打卡结果，供历史、连续天数和旧版本使用。
+// 今天各任务单独按课程标识记录，避免切换阶段或英语环境时把不同课程拼成一次打卡。
+function taskChecks(T) {
+  const date = todayIso(), saved = pstore.get('task-checks', null);
+  if (saved?.date === date) return saved;
+  const legacy = checks()[date] || [];
+  const state = { date, keys: T.tasks.filter(x => legacy.includes(x.k)).map(x => x.key) };
+  // 旧版只有序号，首次打开时绑定到当时的计划，切换计划后不可再次套用。
+  if (legacy.length) pstore.set('task-checks', state);
+  return state;
+}
+function doneToday(T = todayTasks(), state = taskChecks(T)) {
+  return T.tasks.filter(x => state.keys.includes(x.key)).map(x => x.k);
+}
+function markDone(k, T) {
+  const state = taskChecks(T), key = T.tasks[k].key;
+  if (!state.keys.includes(key)) state.keys.push(key);
+  pstore.set('task-checks', state);
+  const c = checks(), d = doneToday(T, state);
+  if (d.length > (c[state.date] || []).length) {
+    c[state.date] = d;
+    pstore.set('checks', c);
+  }
   if (d.length >= 3) awardSticker();
   return d.length >= 3;
 }
@@ -203,7 +222,7 @@ function weekStats(pos) {
 
 /* ---------- 今天（新首页） ---------- */
 function todayView() {
-  const T = todayTasks(), done = doneToday(), left = 3 - done.length;
+  const T = todayTasks(), done = doneToday(T), left = 3 - done.length;
   const s = stageById(stage);
   const ph = T.week.phrases[T.d % T.week.phrases.length] || ['Hello!', ''];
   const now = new Date(), st = streak(), ws = weekStats(T);
@@ -264,19 +283,24 @@ function taskPanel(it) {
   if (view.task == null) return '';
   const T = todayTasks(), x = T.tasks[view.task];
   if (!x || x.it.id !== it.id) return '';
-  const ok = doneToday().includes(x.k), last = doneToday().filter(k => k !== x.k).length >= 2;
+  const done = doneToday(T), ok = done.includes(x.k), last = done.filter(k => k !== x.k).length >= 2;
   return `<section class="tk">
       <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(x.name) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
       ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
       ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>这周在生活里多说的词</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
-      <button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}">${last ? '完成，今天打卡' : '完成，下一件事'}</button>
+      <button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${todayIso()}">${last ? '完成，今天打卡' : '完成，下一件事'}</button>
     </section>`;
 }
-function finishTask(k) {
-  const all = markDone(k);
+function finishTask(k, date) {
+  const T = todayTasks(), x = T.tasks[k];
+  if (date !== todayIso() || !x || x.it.id !== view.value || x.ep !== view.ep) {
+    toast('今天的任务已更新，请重新选择');
+    return go({ mode: 'home' });
+  }
+  const all = markDone(k, T);
   if (all) { navStack = []; return go({ mode: 'done' }, { dir: 'fwd' }); }
-  const next = [0, 1, 2].find(i => !doneToday().includes(i));
-  const T = todayTasks();
+  const done = doneToday(T);
+  const next = [0, 1, 2].find(i => !done.includes(i));
   navStack = [{ view: { mode: 'home' }, y: 0, rows: {} }];
   go({ mode: 'detail', value: T.tasks[next].it.id, task: next, ep: T.tasks[next].ep }, { dir: 'fwd' });
 }
@@ -289,7 +313,7 @@ function openTask(k) {
 /* ---------- 打卡完成 + 分享卡 ---------- */
 function doneView() {
   const T = todayTasks(), st = streak(), sec = (useHist()[todayIso()] || 0);
-  const today = doneToday().length >= 3 ? awardSticker() : null, wk = weekStickers(T), got = wk.filter(Boolean).length;
+  const today = doneToday(T).length >= 3 ? awardSticker() : null, wk = weekStickers(T), got = wk.filter(Boolean).length;
   const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 5) * .18}s;--c:${STK[i % STK.length]};--r:${(i * 47) % 180}deg"></i>`).join('');
   return `<div class="dn">
     <div class="dn-confetti" aria-hidden="true">${confetti}</div>
@@ -318,7 +342,7 @@ async function shareCard() {
   rr(60, 60, W - 120, H - 120, 56, '#FFF6E5');
   g.fillStyle = '#4A3200'; g.font = `800 64px ${F}`; g.fillText(`${profile.name || '宝宝'}的英语时间`, 120, 210);
   g.fillStyle = '#8A4B00'; g.font = `700 40px ${F}`; g.fillText(`第 ${T.dayN} 天 · 连续打卡 ${st} 天`, 120, 280);
-  const stats = [[Math.max(1, Math.round(sec / 60)), '今天（分钟）'], [st, '连续打卡'], [T.w + 1, '计划第几周']];
+  const stats = [[Math.round(sec / 60), '今天（分钟）'], [st, '连续打卡'], [T.w + 1, '计划第几周']];
   stats.forEach(([v, l], i) => { const x = 120 + i * 290; rr(x, 350, 260, 240, 32, '#FFFFFF'); g.fillStyle = '#1D1D1F'; g.font = `800 96px ${F}`; g.textAlign = 'center'; g.fillText(String(v), x + 130, 480); g.fillStyle = '#6E6E73'; g.font = `500 32px ${F}`; g.fillText(l, x + 130, 545); g.textAlign = 'left'; });
   g.fillStyle = '#4A3200'; g.font = `700 44px ${F}`; g.fillText(`本周主题：${T.week.theme}`, 120, 700);
   g.font = `500 40px ${F}`; g.fillStyle = '#6E5A2E'; g.fillText((T.week.words || []).slice(0, 5).join(' · '), 120, 770);
@@ -435,7 +459,7 @@ function vipView() {
 
 /* ---------- 老人模式 ---------- */
 function elderView() {
-  const T = todayTasks(), done = doneToday();
+  const T = todayTasks(), done = doneToday(T);
   const next = [0, 1, 2].find(i => !done.includes(i));
   const min = Math.round(((useHist()[todayIso()]) || 0) / 60), lim = settings.limit || 0;
   return `<div class="el">
@@ -461,7 +485,7 @@ async function exitElder() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.task != null) return openTask(Number(t.dataset.task));
-  if (t.dataset.taskDone != null) return finishTask(Number(t.dataset.taskDone));
+  if (t.dataset.taskDone != null) return finishTask(Number(t.dataset.taskDone), t.dataset.taskDate);
   if (t.dataset.share) return shareCard();
   if (t.dataset.stickers) return openStickers();
   if (t.dataset.goVip) { if (!MEMBERSHIP) return; navStack = []; return go({ mode: 'vip' }); }
