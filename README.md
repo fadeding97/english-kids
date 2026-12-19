@@ -47,7 +47,7 @@ B 站外嵌播放器不提供可靠的播放、暂停或结束通知。连播按
 
 ## 换视频或新增视频
 
-1. 在 `data/sources.json` 里改或加一行，例如 `"Peppa Pig": { "bvid": "BV1AoJE61ESS" }`。
+1. 在 `data/sources.json` 里改或加一行，例如 `"Mother Goose Club": { "bvid": "BV1T7411D79o" }`。
    - 视频属于 B站合集时，会自动导入整个合集作为选集；不想要合集加 `"useSeason": false`。
 2. 运行 `node scripts/build-media.mjs`。
 3. 刷新页面。

@@ -58,7 +58,7 @@ for (const [name, src] of Object.entries(sources)) {
         .replace(/【[^】]*(VX|WX|V❤|微信|全集|网盘)[^】]*】/gi, '')
         .replace(/[-_ ]*公众号\S*/g, '').replace(/_logo$/i, '').replace(/^❤\S+\s*/, '')
         .replace(/_bilibili$/i, '').trim() }))
-      .filter(e => e.title && !AD.test(e.title));
+      .filter(e => e.title && !AD.test(e.title) && !src.exclude?.includes(e.bvid));
     // 去重：同名的视频（重复上传、残片）只保留时长最长的那个，位置取第一次出现的位置
     const byTitle = new Map();
     m.episodes.forEach((e, i) => {

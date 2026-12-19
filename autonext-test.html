@@ -25,7 +25,7 @@
 <body>
 <div class="wrap">
   <h1>iPhone 连播测试</h1>
-  <p class="muted">测试用合集：Super Simple Songs。第 1 首是 Five Little Monkeys，第 2 首是 Twinkle Twinkle Little Star。每个测试都从第 1 首结尾前约 15 秒开始，不用等太久。</p>
+  <p class="muted">测试用合集：Mother Goose Club。第 1 首是 Bingo，第 2 首是 London Bridge。每个测试都从第 1 首结尾前约 15 秒开始，不用等太久。</p>
 
   <div class="card">
     <div>当前模式：<span id="mode" class="tag"></span></div>
@@ -37,7 +37,7 @@
     <ol>
       <li>点下面按钮开始播放（第一次可能还要再点一下视频）。</li>
       <li>等 15 秒左右第 1 首唱完。</li>
-      <li>看会不会<b>自己</b>接着唱 Twinkle Twinkle Little Star。</li>
+      <li>看会不会<b>自己</b>接着唱 London Bridge。</li>
     </ol>
     <button type="button" data-run="a">开始测试 A</button>
     <div class="frame" id="fa" hidden></div>
@@ -57,7 +57,7 @@
     <h2>测试 C：单曲循环</h2>
     <ol>
       <li>点下面按钮开始播放。</li>
-      <li>等第 1 首唱完，看会不会<b>自己从头再唱</b> Five Little Monkeys。</li>
+      <li>等第 1 首唱完，看会不会<b>自己从头再唱</b> Bingo。</li>
     </ol>
     <button type="button" data-run="c">开始测试 C</button>
     <div class="frame" id="fc" hidden></div>
@@ -93,7 +93,7 @@
   </div>
 </div>
 <script>
-  const BVID = 'BV1vJc7z4E8s', START = 115;
+  const BVID = 'BV1T7411D79o', START = 193;
   const desktop = !/Mobile/.test(navigator.userAgent);
   const mode = document.getElementById('mode');
   mode.textContent = desktop ? '桌面模式' : '普通（手机）模式';

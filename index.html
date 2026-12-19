@@ -1269,9 +1269,9 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <script src="data/resources.js"></script>
-<script src="data/media.js"></script>
+<script src="data/media.js?v=links-1"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=mobile-fix-1"></script>
+<script src="js/plan-app.js?v=links-1"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=mobile-fix-1"></script>
 <script>
@@ -1317,6 +1317,14 @@ let query = '';
 /* ---------- building blocks ---------- */
 const MEDIA_ = window.MEDIA || {};
 const media = it => MEDIA_[it.n];
+// 原播放源整套失效时只展示外部正版入口，不参与站内连播。
+const officialPages = {
+  'Super Simple Songs': ['官方儿歌库', 'https://supersimple.com/super-simple-songs/'],
+  'Peppa Pig': ['Netflix 选集', 'https://www.netflix.com/title/80025494'],
+  'Numberblocks': ['Netflix 选集', 'https://www.netflix.com/title/81272431'],
+  'Laurie Berkner': ['官方视频库', 'https://laurieberkner.com/watch'],
+  'Blippi': ['官方观看页', 'https://www.blippi.com/watch']
+};
 // B站图片服务：按尺寸居中裁切并转 webp
 const coverUrl = (url, w, h = w) => `${url}@${w}w_${h}h_1c.webp`;
 const UCOL = { song: ['#F2675A', '#EF7F4C'], video: ['#4C8DF0', '#3FA7D6'], book: ['#9B6FE8', '#C06BD6'], play: ['#F59E2B', '#E7B416'] };
@@ -1582,9 +1590,11 @@ function detailView() {
   const more = ITEMS.filter(i => i.t === it.t && i.id !== it.id && i.s.some(x => it.s.includes(x)));
   const m = media(it);
   const kid = !!settings.kid;
+  const external = !m && officialPages[it.n];
   const actions = m
     ? `<button class="btn btn-accent" type="button" data-play="${it.id}">${ic('i-play')}${progress[it.n] ? (m.episodes.length > 1 ? `继续播放 · 第 ${progress[it.n].ep + 1} 集` : '继续播放') : '播放'}</button>
        <a class="btn btn-gray" id="biliLink" href="https://www.bilibili.com/video/${m.bvid}" target="_blank" rel="noopener">在 B站打开</a>${it.t === 'book' ? `<a class="btn btn-gray" href="${LINKS.book[0][1](it.q)}" target="_blank" rel="noopener">买这本书</a>` : ''}`
+    : external ? `<a class="btn btn-accent" href="${external[1]}" target="_blank" rel="noopener">${external[0]} ↗</a>`
     : LINKS[it.t].map(([l, fn], i) =>
         `<a class="btn ${i ? 'btn-gray' : 'btn-accent'}" href="${fn(it.q)}" target="_blank" rel="noopener">${i ? '' : ic('i-play')}${l}</a>`).join('');
   return `<button class="back" type="button" data-back="1">${ic('i-left')}${esc(kid ? '返回' : backLabel)}</button>
@@ -1626,7 +1636,7 @@ function detailView() {
     </section>` : ''}
     ${kid ? '' : `<div class="fit">适合阶段 ${it.s.map(sid => `<span>${stageById(sid).age}</span>`).join('')}</div>`}
     ${!kid && more.length ? shelf('more', '同类推荐', more) : ''}
-    <p class="foot" style="border:0;padding:0">${m ? '视频由 B站播放器播放，本站不存储视频。登录 B站后可看高清。' : '链接为平台搜索页，请优先选择官方账号或正版资源。'}</p>`;
+    <p class="foot" style="border:0;padding:0">${m ? '视频由 B站播放器播放，本站不存储视频。登录 B站后可看高清。' : external ? '前往外部平台观看，部分内容可能需要订阅或受地区限制。' : '链接为平台搜索页，请优先选择官方账号或正版资源。'}</p>`;
 }
 
 /* ---------- player ----------
@@ -1643,6 +1653,19 @@ const saveJSON = (k, v) => store.set(k, JSON.stringify(v));
 
 const settings = loadJSON('settings', { limit: 0, pin: '', autoNext: true, waitForSound: false, strict: false, kid: false, listen: 'auto' });
 const progress = loadJSON('progress', {});   // 资源名 → { ep, t, at }
+// 旧记录按数组下标保存。删除分集后，保留仍存在的分集位置，失效分集不继承秒数。
+if (window.MEDIA && !store.get('catalog-links-1')) {
+  const day = pstore.get('series-day', {});
+  for (const [name, first, count] of [['Teletubbies', 4, 1], ['WOW English', 0, 15], ['Alphablocks', 88, 1], ['Pinkfong Baby Shark', 46, 1]]) {
+    const p = progress[name];
+    if (p?.ep >= first + count) p.ep -= count;
+    else if (p?.ep >= first) { p.ep = Math.min(first, MEDIA_[name].episodes.length - 1); p.t = 0; }
+    if (day.eps?.[name] >= first) day.eps[name] = Math.max(first, day.eps[name] - count);
+  }
+  if (day.eps) pstore.set('series-day', day);
+  saveJSON('progress', progress);
+  store.set('catalog-links-1', '1');
+}
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function usage() {
   const u = loadJSON('usage', { day: todayKey(), sec: 0, bonus: 0 });
@@ -1806,7 +1829,7 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
 function wantListen(it) {
   if (settings.listen === 'on') return true;
   if (settings.listen === 'off') return false;
-  return it.t === 'song' && months < 18;
+  return (it.t === 'song' || it.n === 'English Fingerplays') && months < 18;
 }
 function applyListen() {
   const box = $('player'); if (!box || player.item == null) return;
@@ -2709,7 +2732,13 @@ document.addEventListener('input', e => { if (e.target.id === 'mq') onSearch(e.t
 // 只允许链接到本站已有专辑。保持家长设置，等用户点播放才加载播放器。
 const albumId = new URLSearchParams(location.search).get('album');
 if (albumId && !settings.kid && !settings.elder) {
-  const item = ITEMS.find(it => media(it)?.bvid === albumId);
+  // 兼容之前分享的专辑地址，旧编号只用来定位条目，不再请求旧播放器。
+  const oldAlbum = {
+    BV1vJc7z4E8s: 'Super Simple Songs', BV1AoJE61ESS: 'Peppa Pig',
+    BV1LsxQ6MELy: 'Numberblocks', BV1ts4y1C7pg: 'Blippi',
+    BV1aN411S7L3: 'Laurie Berkner', BV1aQem6kEB2: 'WOW English'
+  };
+  const item = ITEMS.find(it => media(it)?.bvid === albumId || it.n === oldAlbum[albumId]);
   if (item) view = { mode: 'detail', value: item.id };
 }
 render();

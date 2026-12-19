@@ -15,12 +15,12 @@ const enter = async p => {
 const confirm = p => p.tap('#watchTimer [data-confirm-play]');
 const playback = p => p.evaluate(() => ({
   seconds: use.sec, episode: player.idx, locked: player.locked,
-  history: useHist(), progress: progress['Super Simple Songs']
+  history: useHist(), progress: progress['Mother Goose Club']
 }));
 
 test('播放器请求失败，不扣时、不覆盖旧记录、不跳集', async p => {
   await p.evaluate(() => {
-    progress['Super Simple Songs'] = {ep: 0, t: 20, at: 123};
+    progress['Mother Goose Club'] = {ep: 0, t: 20, at: 123};
     saveJSON('progress', progress);
   });
   const prev = await playback(p);
@@ -299,7 +299,7 @@ test('旧记录只绑定一次，历史、贴纸、同阶段进度保留', async
   await p.evaluate(() => {
     profile.env = '';
     const day = pstore.get('series-day');
-    day.eps['Super Simple Songs'] = 1;
+    day.eps['Mother Goose Club'] = 1;
     pstore.set('series-day', day);
   });
   assert.deepEqual(await done(p), [2]);
@@ -402,6 +402,24 @@ test('隔夜未关闭的任务不能替新的一天打卡', async p => {
   await p.waitForSelector('.td-card');
   assert.deepEqual(await done(p), []);
   assert.equal(await p.locator('.td-task.ok').count(), 0);
+});
+
+test('已下架的系列跳转官方页面，六个阶段每天都有三个有效任务', async p => {
+  const result = await p.evaluate(() => {
+    const links = Object.keys(officialPages).map(n => {
+      view = {mode:'detail', value:ITEMS.find(x => x.n === n).id};
+      render();
+      return [document.querySelector('.album-actions a')?.hostname, !!document.querySelector('[data-play]')];
+    });
+    view = {mode:'home'};
+    const tasks = [6,13,20,30,42,64].map(m => {
+      setMonths(m);
+      return todayTasks().tasks.filter(t => media(t.it)?.episodes[t.ep]).length;
+    });
+    return {links, tasks};
+  });
+  assert.deepEqual(result.tasks, [3,3,3,3,3,3]);
+  assert.deepEqual(result.links, ['supersimple.com','www.netflix.com','www.netflix.com','laurieberkner.com','www.blippi.com'].map(host => [host,false]));
 });
 
 async function suite(name, engine) {

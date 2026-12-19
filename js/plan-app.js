@@ -96,10 +96,10 @@ const cleanEp = t => {
 /* 每天 3 件事：每个年龄段固定 3 个画质好的系列（都是 720p 以上），每天从上次看到的那集接着往下播。
    [资源名, 标签, 分钟, 家长怎么陪] */
 const SERIES = {
-  s0: [['Super Simple Songs', '儿歌', 5, '抱着宝宝跟着节奏轻轻摇，唱到动作就带着做。'], ['Little Baby Bum', '儿歌', 5, '当背景音放着就好，换尿布、喂奶时都可以。'], ['English Lullabies', '哄睡', 5, '睡前关灯放，声音调小一点。']],
-  s1: [['Super Simple Songs', '儿歌', 5, '唱到身体部位、动物就指给宝宝看。'], ['Yakka Dee', '学单词', 5, '每集只学一个词，看完在家里找到这个东西说给宝宝听。'], ['Little Baby Bum', '儿歌', 5, '跟着拍手、摇摆，不用管宝宝会不会唱。']],
-  s2: [['Super Simple Songs', '儿歌', 5, '唱到动作就一起做，做错了也没关系。'], ['Yakka Dee', '学单词', 5, '看完把今天的词用在生活里说 3 遍。'], ['Ms Rachel', '跟着说', 8, '她停下来等回应时，你也停一下，给宝宝时间。']],
-  s3: [['Super Simple Songs', '儿歌', 5, '让孩子当小老师，唱给你听。'], ['Peppa Pig', '动画', 5, '看完问一句：What did Peppa do?'], ['Pete the Cat', '绘本', 5, '读到重复的句子停一下，让孩子接。']],
+  s0: [['English Fingerplays', '手指谣', 5, '抱着宝宝跟着节奏轻轻摇，唱到动作就带着做。'], ['Little Baby Bum', '儿歌', 5, '当背景音放着就好，换尿布、喂奶时都可以。'], ['English Lullabies', '哄睡', 5, '睡前关灯放，声音调小一点。']],
+  s1: [['Mother Goose Club', '儿歌', 5, '唱到身体部位、动物就指给宝宝看。'], ['Yakka Dee', '学单词', 5, '每集只学一个词，看完在家里找到这个东西说给宝宝听。'], ['Little Baby Bum', '儿歌', 5, '跟着拍手、摇摆，不用管宝宝会不会唱。']],
+  s2: [['Mother Goose Club', '儿歌', 5, '唱到动作就一起做，做错了也没关系。'], ['Yakka Dee', '学单词', 5, '看完把今天的词用在生活里说 3 遍。'], ['Ms Rachel', '跟着说', 8, '她停下来等回应时，你也停一下，给宝宝时间。']],
+  s3: [['Mother Goose Club', '儿歌', 5, '让孩子当小老师，唱给你听。'], ['Maisy', '动画', 5, '看完问一句：What did Maisy do?'], ['Pete the Cat', '绘本', 5, '读到重复的句子停一下，让孩子接。']],
   s4: [['Jack Hartmann', '儿歌', 5, '站起来跟着做动作，边跳边唱。'], ['Daniel Tiger', '动画', 8, '把里面的小歌用到生活里，比如该收玩具时唱。'], ['Elephant & Piggie', '绘本', 5, '你读一个角色，孩子读另一个。']],
   s5: [['Alphablocks', '自然拼读', 5, '看完找家里同一个字母开头的东西。'], ['Curious George', '动画', 8, '看完让孩子用一句英文讲讲发生了什么。'], ['Elephant & Piggie', '绘本', 5, '轮流读，读完一起演一遍。']],
 };
@@ -107,7 +107,7 @@ const SERIES = {
 function seriesEp(it) {
   const day = pstore.get('series-day', {});
   if (day.d !== todayIso()) { day.d = todayIso(); day.eps = {}; }
-  if (day.eps[it.n] == null) {
+  if (!media(it).episodes[day.eps[it.n]]) {
     const m = media(it), p = progress[it.n];
     let ep = 0;
     if (p) {
