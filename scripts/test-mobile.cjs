@@ -58,7 +58,7 @@ test('空白 iframe 加载和聚焦不算播放，确认后才计时，停止后
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
-test('第一集确认一次，连播三集不重复确认，倒计时不扣时，最后一集正常结束', async (p, frame) => {
+test('连播三集都请求出声，WebKit 等播放键再计时，等待期间不扣时，末集结束', async (p, frame) => {
   frame.respond = true;
   await p.evaluate(() => { settings.listen = 'off'; });
   await enter(p);
@@ -74,7 +74,7 @@ test('第一集确认一次，连播三集不重复确认，倒计时不扣时�
     assert.equal((await playback(p)).seconds, i * 6);
     assert.equal((await playback(p)).episode, i - 1);
     await p.clock.runFor(1000);
-    await p.waitForFunction(ep => player.idx === ep && player.confirmed, i);
+    await p.waitForFunction(ep => player.idx === ep, i);
     const iframe = p.locator('#player iframe');
     const mobile = p.frameLocator('#player iframe').locator('button');
     await mobile.waitFor();
@@ -83,7 +83,18 @@ test('第一集确认一次，连播三集不重复确认，倒计时不扣时�
     const url = new URL(await iframe.getAttribute('src'));
     assert.equal(url.searchParams.get('p'), String(i + 1));
     assert.equal(url.searchParams.get('autoplay'), 'true');
-    assert.equal(url.searchParams.has('autoplayMode'), false);
+    assert.equal(url.searchParams.get('muted'), 'false');
+    assert.equal(url.searchParams.get('autoplayMode'), 'unmuted');
+    if (p.context().browser().browserType().name() === 'webkit') {
+      await p.clock.runFor(12000);
+      assert.equal(await p.evaluate(() => player.confirmed), false);
+      assert.equal((await playback(p)).seconds, i * 6);
+      assert.equal((await playback(p)).episode, i);
+      assert.equal(await p.locator('.sound-hint').isVisible(), true);
+      await mobile.tap();
+    }
+    await p.waitForFunction(() => player.confirmed);
+    assert.equal(await p.locator('.sound-hint').count(), 0);
     assert.equal((await playback(p)).seconds, i * 6);
   }
   await p.clock.runFor(12500);
@@ -167,6 +178,11 @@ test('专辑直达后正常片长连播，手动选集和重试不沿用确认',
   for (let i = 1; i <= 2; i++) {
     const duration = await p.evaluate(() => player.dur);
     await p.clock.runFor((duration + 5) * 1000 + 100);
+    await p.waitForFunction(ep => player.idx === ep, i);
+    if (p.context().browser().browserType().name() === 'webkit') {
+      assert.equal(await p.textContent('#watchTimer [data-confirm-play]'), '已听到声音');
+      await confirm(p);
+    }
     await p.waitForFunction(ep => player.idx === ep && player.confirmed, i);
     assert.equal(await p.getAttribute('#biliLink', 'href'), 'https://www.bilibili.com/video/BV1DZ4y1p76Q?p=' + (i + 1));
   }
@@ -182,7 +198,10 @@ test('专辑直达后正常片长连播，手动选集和重试不沿用确认',
 
 test('等待连播加载时停止，迟到的网络响应不能启动新选集', async (p, frame) => {
   frame.respond = true;
-  await p.evaluate(() => { settings.listen = 'off'; });
+  await p.evaluate(() => {
+    settings.listen = 'off';
+    Object.defineProperty(navigator, 'getAutoplayPolicy', {value: () => 'allowed'});
+  });
   await enter(p);
   await confirm(p);
   let release;

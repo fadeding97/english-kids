@@ -304,6 +304,9 @@ body.swiping { background: var(--card); overflow: hidden; }
 .player { position: relative; aspect-ratio: 16 / 9; max-width: 100%; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0, 0, 0, .22); }
 .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .player .shield { position: absolute; left: 0; right: 0; top: 0; height: 52px; z-index: 2; }
+.player .sound-hint { position: absolute; z-index: 3; top: 12%; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  padding: 6px 12px; border-radius: 16px; background: rgba(0, 0, 0, .78); color: white; font-size: 13px; font-weight: 600; }
+.player:is(:fullscreen, :-webkit-full-screen, .pseudo-fs) .sound-hint { top: 25%; }
 /* 弹幕：链接里已用 danmaku=0 关掉弹幕显示；B站没有隐藏“弹”开关和发送框的参数，这里用透明挡板盖住控制条中间这两个控件（各种宽度下都在 36%–63% 之间），点不到就开不了弹幕 */
 .player .dm-block { position: absolute; left: 36%; width: 27%; bottom: 16px; height: 46px; z-index: 2; }
 .player-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1245,7 +1248,7 @@ a.cell2 { text-decoration: none; }
 <main class="main" id="main"></main>
 
 <!-- 播放器常驻在页面上：在详情页时盖在占位框上，离开详情页后移到屏幕外继续播放（iframe 一旦移动 DOM 位置就会重新加载，所以不移动它） -->
-<div class="player" id="player" hidden></div>
+<div class="player" id="player" tabindex="-1" hidden></div>
 <div class="sov" id="sov" hidden role="dialog" aria-label="搜索">
   <div class="sov-bar">
     <label class="sov-field" for="sovq"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input id="sovq" type="search" placeholder="儿歌、动画、绘本" autocomplete="off" enterkeyhint="search"></label>
@@ -1280,7 +1283,7 @@ const LINKS = {
   play: [['B站看示范', q => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(q)]],
 };
 const PACE = ['', '慢', '中', '快'];
-const APP_VERSION = '啾啾英语 · 移动端修复 v2';
+const APP_VERSION = '啾啾英语 · 有声连播 v3';
 
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -1659,10 +1662,9 @@ function canAutoNext() {
 }
 function biliEmbed(e) {
   // 手机上 B站会跳到另一个手机版播放器：它只认 p（不认 page）、布尔值只认 true（不认 1），所以两种写法都带上。
-  // 连播视频先尝试有声，浏览器拦截时允许 B站退回静音播放。只听声音时不能静音空播。
-  const sound = player.continuing && !player.listen ? '&hasMuteButton=true' : '&autoplayMode=unmuted';
+  // 每一集都请求有声播放。手机版省略 autoplayMode 时，会在有声播放被拒后静音重试。
   const p = e.page || 1;
-  return `https://player.bilibili.com/player.html?bvid=${e.bvid}&page=${p}&p=${p}&autoplay=true${sound}${settings.loop ? '&loop=true' : ''}&danmaku=0&danmakuClosed=true&high_quality=1&isOutside=true`;
+  return `https://player.bilibili.com/player.html?bvid=${e.bvid}&page=${p}&p=${p}&autoplay=true&muted=false&autoplayMode=unmuted&hasMuteButton=true${settings.loop ? '&loop=true' : ''}&danmaku=0&danmakuClosed=true&high_quality=1&isOutside=true`;
 }
 function saveProgress() {
   if (player.item == null || !player.confirmed || player.t <= 0) return;
@@ -1761,6 +1763,8 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
     player.item = id; player.idx = idx; player.t = 0; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
     player.confirmed = false; player.waiting = 0;
     if (!sameItem) player.listen = wantListen(it);
+    // 移除仍有焦点的旧 iframe 前把焦点还给本页，否则 WebKit 下次点入新 iframe 时可能没有 blur。
+    if (document.activeElement === box.querySelector('iframe')) box.focus({ preventScroll: true });
     $('nextBtn')?.classList.remove('pulse');
     syncDock();
     placePlayer();
@@ -1794,7 +1798,15 @@ function wantListen(it) {
 function applyListen() {
   const box = $('player'); if (!box || player.item == null) return;
   box.querySelector('.listen')?.remove();
+  box.querySelector('.sound-hint')?.remove();
   syncDock(); if (!$('mini').hidden) syncMini();
+  if (!player.listen && player.continuing && !player.confirmed && !player.locked && needsSoundTap()) {
+    // 不挡住播放键。iOS 需要用户直接点到 B站内的 video。
+    const hint = document.createElement('span');
+    hint.className = 'sound-hint';
+    hint.textContent = '若未开播，点画面中央 ▶';
+    box.appendChild(hint);
+  }
   if (!player.listen || player.locked) return;
   const it = ITEMS[player.item], m = media(it), e = m.episodes[player.idx];
   const img = m.cover ? `<img src="${esc(coverUrl(m.cover, 360))}" alt="" referrerpolicy="no-referrer">` : '';
@@ -1863,15 +1875,19 @@ async function exitKid() {
 }
 
 function confirmLabel() {
-  if (player.continuing) return '继续计时';
+  if (player.continuing) return '已听到声音';
   return canAutoNext() ? '开始连播' : '开始计时';
 }
 function nextEpisode() {
   if (player.item == null || player.locked || player.idx + 1 >= media(ITEMS[player.item]).episodes.length) return;
   playItem(player.item, player.idx + 1, { instant: true, continuing: !player.endShown });
 }
-// Safari 通常会拦截新 iframe 的有声播放。在只听声音模式保留原生播放键，等用户操作。
-const needsSoundTap = () => player.listen && navigator.vendor?.startsWith('Apple');
+// Safari 不会把上一集的有声播放许可转给新 iframe。视频和只听声音都先等实际操作，
+// 不因播放器页面返回成功就启动计时。支持查询播放策略的浏览器以其明确的限制为准。
+function needsSoundTap() {
+  if (navigator.getAutoplayPolicy) return navigator.getAutoplayPolicy('mediaelement') !== 'allowed';
+  return navigator.vendor?.startsWith('Apple') || /\b(iPhone|iPad|iPod)\b/.test(navigator.platform);
+}
 async function prepareContinuation(frame) {
   // Chromium 在 iframe 网络错误时也可能触发 load。额外检查播放器地址是否可达，
   // 这两个信号只用于延后已获同意的连播计时，不能判定 B站视频是否实际出声。
@@ -1891,19 +1907,22 @@ async function prepareContinuation(frame) {
   }
 }
 // 跨域播放器内的触摸不会冒泡到本页。仅在已授权连播且用户主动点入当前播放器时继续。
+function resumeOnPlayerTap() {
+  if (player.confirmed || !player.continuing || !needsSoundTap() || !settings.autoNext || settings.loop) return;
+  const frame = $('player').querySelector('iframe');
+  if (frame && document.activeElement === frame && document.hasFocus() && navigator.userActivation?.isActive &&
+      navigator.onLine && document.visibilityState === 'visible') confirmPlayback();
+}
 window.addEventListener('blur', () => {
   if (!player.continuing || player.confirmed || !needsSoundTap()) return;
-  const frame = $('player').querySelector('iframe');
-  setTimeout(() => {
-    if (frame?.isConnected && document.activeElement === frame && document.hasFocus() && navigator.userActivation?.isActive &&
-        navigator.onLine && player.continuing && settings.autoNext && !settings.loop) confirmPlayback();
-  }, 0);
+  setTimeout(resumeOnPlayerTap, 0);
 });
 function confirmPlayback() {
   if (player.confirmed || player.locked || !$('player').querySelector('iframe')) return;
   rollDay();
   if (remaining() <= 0) return lockPlayer();
   player.confirmed = true;
+  $('player').querySelector('.sound-hint')?.remove();
   $('player').querySelector('.fs-confirm')?.remove();
   $('player').querySelector('.listen')?.classList.add('started');
   clearInterval(player.tick);
@@ -1915,6 +1934,9 @@ function onTick() {
   if (player.item == null || player.locked || player.endShown || player.upShown || document.visibilityState !== 'visible') return;
   rollDay();
   if (!player.confirmed) {
+    // 某些 WebKit 版本在两次连续跨框触摸之间省略窗口焦点事件。
+    resumeOnPlayerTap();
+    if (player.confirmed || player.locked) return;
     // 有时限时不能让未确认的 iframe 长时间播放。关闭预览，不扣时也不清除原进度。
     if (settings.limit && ++player.waiting >= Math.min(30, remaining())) {
       stopPlayer();
@@ -1954,10 +1976,8 @@ function updateElapsed() {
   const elapsed = $('elapsed');
   if (!player.confirmed) {
     if (settings.limit) elapsed.textContent = '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认';
-    else if (player.continuing && needsSoundTap()) elapsed.textContent = '没声音？点封面中央 ▶';
+    else if (player.continuing && needsSoundTap()) elapsed.textContent = player.listen ? '点封面中央播放' : '等待有声播放';
     else elapsed.textContent = canAutoNext() ? '听到声音后点一次，按片长切换' : '听到声音后请确认';
-  } else if (player.continuing && !player.listen && player.t < 8) {
-    elapsed.textContent = '没声音？点播放器的音量键';
   } else {
     elapsed.textContent = (canAutoNext() ? '连播中 ' : '已计时 ') + fmtDur(player.t) + (player.dur ? ' / ' + fmtDur(player.dur) : '');
   }
@@ -2153,7 +2173,7 @@ function settingsGroups(inSheet) {
       <div class="cell2"><span>只听声音</span>
         <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['auto', '自动'], ['on', '总是'], ['off', '关闭']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
     </div>
-    <p class="group-f">单曲循环开启时会重复本集。手机限制自动出声时，可点播放器音量键，或在「只听声音」时点封面中央。只听声音选「自动」时，18 个月以下的宝宝听儿歌默认隐藏画面。严格模式会阻止播放器里的跳转链接，如果视频无法播放，请关闭它。</p>
+    <p class="group-f">单曲循环开启时会重复本集。若手机阻止有声连播，点画面或封面中央的播放键。已有声音但计时未开始时，点「已听到声音」。只听声音选「自动」时，18 个月以下的宝宝听儿歌默认隐藏画面。严格模式会阻止播放器里的跳转链接，如果视频无法播放，请关闭它。</p>
     <p class="group-h">儿童模式</p>
     <div class="group">
       <label class="cell2"><span>儿童模式</span><input type="checkbox" class="switch" data-set="kid" ${settings.kid ? 'checked' : ''}></label>
@@ -2205,6 +2225,7 @@ function settingsChange(e) {
     if (k === 'autoNext' && player.item != null) {
       if (!settings.autoNext) {
         player.continuing = false;
+        $('player').querySelector('.sound-hint')?.remove();
         if (player.upShown) cancelCountdown();
       }
       const button = $('player').querySelector('.fs-confirm');
