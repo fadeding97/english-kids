@@ -1271,9 +1271,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=links-1"></script>
+<script src="js/plan-app.js?v=plan1"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=mobile-fix-1"></script>
+<script src="js/games.js?v=plan1"></script>
 <script>
 
 const LINKS = {
@@ -2382,7 +2382,7 @@ function render() {
   document.body.classList.toggle('kid', !!settings.kid);
   document.body.classList.toggle('elder', !!settings.elder && !settings.kid);
   if (settings.kid && view.mode !== 'detail' && view.mode !== 'home') view = { mode: 'home' };
-  if (settings.elder && !['detail', 'home', 'done'].includes(view.mode)) view = { mode: 'home' };
+  if (settings.elder && view.task == null && !['detail', 'home', 'done'].includes(view.mode)) view = { mode: 'home' };
   renderChrome();
   // 童趣版：整站统一奶油底、圆体标题、胖圆角卡片（儿童模式、老人模式有自己的样式）
   document.body.classList.toggle('fun', !settings.kid && !settings.elder);
@@ -2402,6 +2402,7 @@ function render() {
   else if (view.mode === 'lib') html = libView();
   else if (view.mode === 'vip') html = MEMBERSHIP ? vipView() : meView();
   else if (view.mode === 'done') html = doneView();
+  else if (view.mode === 'practice') html = `<button class="back" type="button" data-ch="home">${ic('i-left')}返回</button>${taskPanel()}`;
   else if (view.mode === 'game') html = gameView();
   else if (view.mode === 'search') html = searchView();
   else html = detailView();
@@ -2506,7 +2507,7 @@ function setStage(id) {
   if (id === stage && view.mode !== 'detail' && view.mode !== 'search') return;
   transition(() => {
     stage = id; rememberStage();
-    if (view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
+    if (view.task != null || view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
     render(); toTop();
   });
 }
@@ -2514,11 +2515,12 @@ function setMonths(m) {
   m = Math.max(0, Math.min(84, m));
   const s = stageFor(m);
   if (m === months && s === stage) return;
+  const changedBand = (months < 60) !== (m < 60);
   months = m; store.set('kid-months', String(months));
-  if (s === stage) { syncAgeLabels(); return; }   // 同一阶段内只更新文字，不重绘页面
+  if (s === stage && !changedBand) { syncAgeLabels(); return; }   // 同一阶段内只更新文字，不重绘页面
   transition(() => {
     stage = stageFor(months); rememberStage();   // 用最新月龄，避免连续快速修改时停在旧阶段
-    if (view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
+    if (view.task != null || view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
     render(); toTop();
   });
 }

@@ -14,7 +14,7 @@ const WORD_PIC = {
   one: ['1️⃣', '', 0], two: ['2️⃣', '', 0], three: ['3️⃣', '', 0], more: ['➕', '', 0], shoes: ['👟', '', 1],
   car: ['🚗', 'beep beep!', 1], bus: ['🚌', '', 1], go: ['🏃', '', 0], stop: ['🛑', '', 0], tree: ['🌳', '', 1], sun: ['☀️', '', 1],
 };
-const GAME_FALLBACK = ['dog', 'cat', 'duck', 'cow', 'pig', 'sheep'];
+const GAME_FALLBACK = practiceWeeks[0][1];
 // 卡通图：Twemoji（CC-BY 4.0）文件放在 img/tw/，用 scripts/get-twemoji.mjs 下载；所有手机画风一致
 const twCode = e => { const cps = [...e].map(c => c.codePointAt(0).toString(16)); return (cps.includes('200d') ? cps : cps.filter(c => c !== 'fe0f')).join('-'); };
 // 人物类单词（妈妈、爸爸、宝宝、你好、再见、晚安）用原创的「啾啾一家」（js/chick-family.js），其余用 Twemoji
@@ -23,13 +23,12 @@ const pic = (w, cls = '') => { if (typeof CHICK_ART !== "undefined" && CHICK_ART
 const GPAL = [['#FFE1E6', '#F27A93'], ['#FFF1C2', '#E0A100'], ['#D9F1FF', '#3FA7D6'], ['#DDF6D8', '#4CB860'], ['#EBDDFF', '#9B6FE8'], ['#FFE4CC', '#F08A3C']];
 const gpal = w => GPAL[Object.keys(WORD_PIC).indexOf(w) % GPAL.length];
 // 这周能玩的词：本周单词里有图的；不够 3 个就用动物
-function gameWords() {
-  let T = null; try { T = todayTasks(); } catch (e) {}
+function gameWords(T = todayTasks()) {
   const ws = ((T && T.week.words) || []).filter(w => WORD_PIC[w]);
   // 本周的录音提前下载好（只下载一次），点卡片时马上出声
   const list = ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK;
   setTimeout(() => preloadVoices(gameLines(list)), 400);
-  return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${T.week.theme}` : '小动物', words: ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK };
+  return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${T.week.theme}` : '小动物', words: list };
 }
 
 /* 啾啾的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。
@@ -144,14 +143,14 @@ function gameView() {
       return `<button class="gm-opt${ok ? (x === w ? ' right' : ' dim') : G.wrong.includes(x) ? ' wrong' : ''}" type="button" data-pick="${esc(x)}" style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1][i]}deg"${ok ? ' disabled' : ''}>
         ${ok && x === w ? '<span class="gm-ok" aria-hidden="true">✓</span><span class="gm-spark" aria-hidden="true">⭐</span>' : ''}<span class="gm-circle">${pic(x)}</span>${ok && x === w ? `<b>${esc(x)}</b>` : ''}</button>`; }).join('')}</div>
     <p class="gm-res">${ok ? `⭐ 答对啦！${esc(WORD_PIC[w][1] || w + '!')} ⭐` : G.wrong.length ? '再听一遍，找找看～' : '点一张图片'}</p>
-    ${ok ? `<button class="gm-next" type="button" data-gnext="1">${last ? '再玩一次' : '下一个 ›'}</button>` : ''}
+    ${ok ? `<button class="gm-next" type="button" data-gnext="1">${last ? (view.task != null ? '完成任务' : '再玩一次') : '下一个 ›'}</button>` : ''}
     <p class="gm-tip">点错了也没关系，啾啾会再读一遍</p></div>`;
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.gback) { try { speechSynthesis.cancel(); stopVoice(); } catch (x) {} const en = navStack.pop(); return go(en ? en.view : { mode: 'home' }, { dir: 'back' }); }
-  if (b.dataset.game && view.mode === 'game') { if (b.dataset.game === 'find') newFind(); view = { mode: 'game', value: b.dataset.game }; render(); if (b.dataset.game === 'find') speak(askText(G.order[0])); return; }
+  if (b.dataset.game && view.mode === 'game') { if (b.dataset.game === 'find') newFind(); view.value = b.dataset.game; render(); if (b.dataset.game === 'find') speak(askText(G.order[0])); return; }
   if (b.dataset.goGame) { if (b.dataset.goGame === 'find') { newFind(); say(askText(G.order[0])); } go({ mode: 'game', value: b.dataset.goGame }, { push: true, dir: 'fwd' }); return; }
   if (b.dataset.say) {
     const w = b.dataset.say, x = WORD_PIC[w] || [];
@@ -167,6 +166,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (b.dataset.gnext) {
+    if (G.round >= G.order.length - 1 && view.task != null) return finishTask(view.task, view.date);
     if (G.round >= G.order.length - 1) newFind(); else { G.round++; nextRound(); }
     render(); speak(askText(G.order[G.round]));
   }

@@ -404,7 +404,51 @@ test('隔夜未关闭的任务不能替新的一天打卡', async p => {
   assert.equal(await p.locator('.td-task.ok').count(), 0);
 });
 
-test('已下架的系列跳转官方页面，六个阶段每天都有三个有效任务', async p => {
+test('老人模式可完成两项亲子任务，播放器已停止', async p => {
+  await p.evaluate(() => { settings.elder = true; render(); });
+  await enter(p);
+  await finish(p, 0);
+  assert.equal(await p.locator('#player iframe').count(), 0);
+  await finish(p, 1);
+  await finish(p, 2);
+  await p.waitForSelector('.dn');
+});
+
+test('跨 60 月龄即时换任务，每天稳定、隔天轮换、每周换词', async p => {
+  await changeAge(p, 59);
+  assert.match(await p.innerText('.td-tasks'), /单词游戏/);
+  await changeAge(p, 60);
+  assert.match(await p.innerText('.td-tasks'), /复述表达/);
+  const snapshot = () => p.evaluate(() => todayTasks().tasks.map(t => t.key));
+  const first = await snapshot();
+  assert.deepEqual(await snapshot(), first);
+  await p.clock.setSystemTime(new Date('2026-03-02T04:00:00Z'));
+  const second = await snapshot();
+  assert.ok(second.every((key,i) => key !== first[i]));
+  await p.clock.setSystemTime(new Date('2026-03-08T04:00:00Z'));
+  assert.equal(await p.evaluate(() => gameWords().words[0]), 'head');
+});
+
+test('听音辨物答完再打卡，刷新后保留', async p => {
+  await changeAge(p, 20);
+  await p.tap('[data-task="2"]');
+  assert.deepEqual(await done(p), []);
+  await p.tap('[data-gback]');
+  assert.deepEqual(await done(p), []);
+  await p.tap('[data-task="2"]');
+  const count = await p.evaluate(() => G.order.length);
+  for (let i = 0; i < count; i++) {
+    const word = await p.evaluate(() => G.order[G.round]);
+    await p.tap('[data-pick="' + word + '"]');
+    assert.deepEqual(await done(p), []);
+    await p.tap('[data-gnext]');
+  }
+  assert.deepEqual(await done(p), [2]);
+  await p.reload();
+  assert.deepEqual(await done(p), [2]);
+});
+
+test('已下架的系列跳转官方页面，各月龄有三种不同的有效任务', async p => {
   const result = await p.evaluate(() => {
     const links = Object.keys(officialPages).map(n => {
       view = {mode:'detail', value:ITEMS.find(x => x.n === n).id};
@@ -412,13 +456,13 @@ test('已下架的系列跳转官方页面，六个阶段每天都有三个有�
       return [document.querySelector('.album-actions a')?.hostname, !!document.querySelector('[data-play]')];
     });
     view = {mode:'home'};
-    const tasks = [6,13,20,30,42,64].map(m => {
+    const tasks = [6,13,20,30,42,50,64].map(m => {
       setMonths(m);
-      return todayTasks().tasks.filter(t => media(t.it)?.episodes[t.ep]).length;
+      return todayTasks().tasks.map(t => t.it ? media(t.it)?.episodes[t.ep] && t.t : (t.tip || t.t === 'game') && t.t).join('/');
     });
     return {links, tasks};
   });
-  assert.deepEqual(result.tasks, [3,3,3,3,3,3]);
+  assert.deepEqual(result.tasks, ['song/object/family','song/object/family','song/book/game','song/video/game','video/book/family','video/book/game','video/book/family']);
   assert.deepEqual(result.links, ['supersimple.com','www.netflix.com','www.netflix.com','laurieberkner.com','www.blippi.com'].map(host => [host,false]));
 });
 
