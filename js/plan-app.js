@@ -103,26 +103,29 @@ const cleanEp = t => {
 // 同一位置只在同类系列中轮换，亲子活动直接使用本周的词和每日一句。
 function dailyMix(pos, week) {
   const pick = (...names) => names[(pos.dayN - 1) % names.length];
-  const [line, scene] = week.phrases[pos.d % week.phrases.length];
+  const dialogue = (...topics) => ({ n: 'Daily Routine English', t: pick(...topics) });
   const word = week.words?.[pos.d % week.words.length] || pick('happy', 'little', 'fast');
   const st = planStage();
   const song = [pick('Mother Goose Club', 'Little Baby Bum'), '动作儿歌', 5, '大人跟唱，配上拍手或挥手，宝宝听声音就好。'];
-  const point = [null, '指一指', 3, '对着镜子指给宝宝看，慢慢说 Baby! 再指向自己说 Mommy 或 Daddy。', '照镜子找宝宝'];
-  const play = [null, '亲子互动', 3, scene + '，配上表情和动作说 ' + line + ' 等宝宝回应，再来一次。', line];
   const game = ['find', st === 's5' ? '单词游戏' : '听音辨物', 5, '', '听一听，找一找'];
   const book = [pick('Elephant & Piggie', 'Biscuit'), '英文共读', 8, '先看图猜故事，再轮流读一句。'];
-  if (months < 12 || st === 's0') return [[pick('English Lullabies', 'Wee Sing Fingerplays'), '童谣', 3, '屏幕转向大人，轻声哼唱，抱着宝宝轻轻摇。'], point, play];
-  if (months < 18 || st === 's1') {
-    const [obj, cn] = pick(['ball','球'], ['cup','杯子'], ['shoe','鞋子']);
-    return [song, [null, '实物认知', 4, '拿出' + cn + '，说 Look! A ' + obj + '! 换个位置，问 Where is the ' + obj + '? 让宝宝指一指。', '找找' + cn + ' · ' + obj], play];
+  if (months < 18 || st === 's0' || st === 's1') {
+    const baby = months < 12 || st === 's0';
+    const books = week.generic ? ['Goodnight Moon', 'Dear Zoo'] : week.book;
+    const plays = week.generic ? ['English Fingerplays', 'Daily Routine English'] : week.play;
+    return [
+      baby ? [pick('English Lullabies', 'Wee Sing Fingerplays'), '童谣', 3, '屏幕转向大人，轻声哼唱，抱着宝宝轻轻摇。'] : song,
+      [pick(...books), '绘本指认', baby ? 3 : 4, '大人先听，再用纸书或身边的实物指给宝宝看。' + (week.generic ? '' : week.tips.book)],
+      [pick(...plays), '亲子互动', 3, '大人先听示范，放下手机和宝宝一起做。' + (week.generic ? '' : week.tips.play)],
+    ];
   }
   if (st === 's2') return [song, [pick('Dear Zoo', 'Where’s Spot?'), '启蒙绘本', 5, '翻页前停一下，和宝宝一起找小动物。'], game];
   if (st === 's3') return [song, [pick('Maisy', 'Pocoyo'), '动画', 6, '看完一起模仿主角的动作。'], game];
   if (st === 's4') return [[pick('Daniel Tiger', 'Bing'), '情景动画', 7, '看看主角遇到了什么问题。'], book,
-    [null, '亲子对话', 5, scene + '，家长先说 ' + line + ' 请孩子回应，再交换角色。', line]];
+    [dialogue('Getting Ready for School', 'Playing Together', 'Waiting in Line', 'Jumping Rope', 'On the Slide', 'On the Swing', 'In the Park'), '亲子对话', 5, '听完选一句对话，家长和孩子分角色演一遍，再交换角色。']];
   if (months < 60) return [[pick('Alphablocks', 'LeapFrog Letter Factory'), '自然拼读', 7, '一起找相同开头音的单词。'], book, game];
   return [[pick('Curious George', 'Little Bear'), '听力理解', 9, '听一段停下来，猜猜接下来会发生什么。'], book,
-    [null, '复述表达', 8, '用 First、Then、Finally 讲讲刚才的故事。再试试用今天的词 ' + word + ' 另编一句。', '故事小讲堂 · ' + word]];
+    [dialogue('Learning to Skate1', 'Learning to Skate2', 'In the Bookstore1', 'In the Bookstore2', 'Going to the Beach', 'At the Zoo1', 'At the Zoo2'), '复述表达', 8, '用 First、Then、Finally 讲讲刚才发生的事。再试试用今天的词 ' + word + ' 另编一句。']];
 }
 // 今天每个系列播第几集：第一次打开当天算好并记下来，这一天里不再变
 function seriesEp(it) {
@@ -144,14 +147,15 @@ function todayTasks() {
   const pos = planPos();
   const locked = weekLocked(pos.w);
   const week = locked ? Object.assign(genericWeeks(planStage())[pos.w % 6], { theme: '自由练习', en: 'Free practice', locked: true }) : pos.ws[pos.w];
-  const tasks = dailyMix(pos, week).map(([n, label, min, tip, name], k) => {
-    if (name) {
-      const t = n === 'find' ? 'game' : k === 1 ? 'object' : 'family';
+  const tasks = dailyMix(pos, week).map(([source, label, min, tip, name], k) => {
+    if (source === 'find') {
       const key = JSON.stringify([planStage(), label, name]);
-      return { k, key, t, label, min, tip, name };
+      return { k, key, t: 'game', label, min, tip, name };
     }
-    const it = ITEMS.find(i => i.n === n);
-    const ep = seriesEp(it), eps = media(it).episodes;
+    const it = ITEMS.find(i => i.n === (source.n || source));
+    const eps = media(it).episodes;
+    const match = source.t ? eps.findIndex(e => e.title.includes(source.t)) : -1;
+    const ep = match < 0 ? seriesEp(it) : match;
     name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
     const bare = !/[A-Za-z一-龥]/.test(name) || /^S\d+\s*E\d+/i.test(name) || name.toLowerCase() === it.n.toLowerCase();
     if (bare) name = it.cn;   // 集名只有编号时，就显示系列名
@@ -285,7 +289,7 @@ function todayView() {
       <div class="td-tasks">${T.tasks.map(x => {
         const ok = done.includes(x.k);
         return `<button class="td-task${ok ? ' ok' : ''}" type="button" data-task="${x.k}" style="--k:${(UCOL[x.t] || UCOL.play)[0]}">
-          <span class="td-thumb${x.it ? '' : ' gm-thumb'}">${x.it ? art(x.it, '', 120) : x.t === 'game' ? pic(gw.words[0]) : x.t === 'object' ? '🔎' : '💬'}</span>
+          <span class="td-thumb${x.it ? '' : ' gm-thumb'}">${x.it ? art(x.it, '', 120) : pic(gw.words[0])}</span>
           <span class="td-txt"><small>${ok ? '✓ ' : ''}${x.label} · ${x.min} 分钟${x.from ? ' · ' + esc(x.from) : ''}</small><b>${esc(x.name)}</b></span>
           <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>`;
       }).join('')}
@@ -312,7 +316,7 @@ function taskPanel(it) {
   if (!x || x.it !== it || x.key !== view.taskKey) return '';
   const done = doneToday(T), ok = done.includes(x.k), last = done.filter(k => k !== x.k).length >= 2;
   return `<section class="tk">
-      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from || !it ? '：' + esc(x.name) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
+      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(x.name) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
       ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
       ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>这周在生活里多说的词</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
       <button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${last ? '完成，今天打卡' : '完成，下一件事'}</button>
@@ -337,7 +341,7 @@ function openTask(k, push = true) {
   const game = x.t === 'game';
   if (!x.it && player.item != null) stopPlayer();
   if (game) { newFind(); say(askText(G.order[0])); }
-  go({ mode: x.it ? 'detail' : game ? 'game' : 'practice', value: game ? 'find' : x.it?.id,
+  go({ mode: game ? 'game' : 'detail', value: game ? 'find' : x.it?.id,
     task: k, taskKey: x.key, date: todayIso(), ep: x.ep }, { push, dir: 'fwd' });
 }
 

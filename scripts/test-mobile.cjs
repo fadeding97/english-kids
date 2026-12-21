@@ -404,13 +404,30 @@ test('隔夜未关闭的任务不能替新的一天打卡', async p => {
   assert.equal(await p.locator('.td-task.ok').count(), 0);
 });
 
-test('老人模式可完成两项亲子任务，播放器已停止', async p => {
+test('13 月龄八周的绘本和互动分集来自对应周计划', async p => {
+  const misses = await p.evaluate(() => {
+    const misses = [];
+    for (let day = 0; day < 56; day++) {
+      pstore.set('plan-start', {s1: addDays(midnight(), -day)});
+      const {week, tasks: [, book, play]} = todayTasks();
+      const title = media(play.it).episodes[play.ep].title;
+      if (!week.book.includes(book.it.n) || !week.play.some(x =>
+        x === play.it.n || (x.n === play.it.n && title.includes(x.t)))) misses.push(day + 1);
+    }
+    return misses;
+  });
+  assert.deepEqual(misses, []);
+});
+
+test('13 月龄老人模式从儿歌切到本周绘本和亲子示范', async p => {
   await p.evaluate(() => { settings.elder = true; render(); });
   await enter(p);
   await finish(p, 0);
-  assert.equal(await p.locator('#player iframe').count(), 0);
-  await finish(p, 1);
-  await finish(p, 2);
+  for (const [k, title] of [[1, 'Where’s Spot?'], [2, 'English Fingerplays']]) {
+    await p.waitForSelector('#player iframe');
+    assert.equal(await p.evaluate(() => ITEMS[player.item].n), title);
+    await finish(p, k);
+  }
   await p.waitForSelector('.dn');
 });
 
@@ -458,11 +475,11 @@ test('已下架的系列跳转官方页面，各月龄有三种不同的有效�
     view = {mode:'home'};
     const tasks = [6,13,20,30,42,50,64].map(m => {
       setMonths(m);
-      return todayTasks().tasks.map(t => t.it ? media(t.it)?.episodes[t.ep] && t.t : (t.tip || t.t === 'game') && t.t).join('/');
+      return todayTasks().tasks.map(t => t.it ? media(t.it)?.episodes[t.ep] && t.t : t.t === 'game' && t.t).join('/');
     });
     return {links, tasks};
   });
-  assert.deepEqual(result.tasks, ['song/object/family','song/object/family','song/book/game','song/video/game','video/book/family','video/book/game','video/book/family']);
+  assert.deepEqual(result.tasks, ['song/book/play','song/book/play','song/book/game','song/video/game','video/book/play','video/book/game','video/book/play']);
   assert.deepEqual(result.links, ['supersimple.com','www.netflix.com','www.netflix.com','laurieberkner.com','www.blippi.com'].map(host => [host,false]));
 });
 

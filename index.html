@@ -1271,7 +1271,7 @@ a.cell2 { text-decoration: none; }
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=plan1"></script>
+<script src="js/plan-app.js?v=plan2"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=plan1"></script>
 <script>
@@ -2402,7 +2402,6 @@ function render() {
   else if (view.mode === 'lib') html = libView();
   else if (view.mode === 'vip') html = MEMBERSHIP ? vipView() : meView();
   else if (view.mode === 'done') html = doneView();
-  else if (view.mode === 'practice') html = `<button class="back" type="button" data-ch="home">${ic('i-left')}返回</button>${taskPanel()}`;
   else if (view.mode === 'game') html = gameView();
   else if (view.mode === 'search') html = searchView();
   else html = detailView();
