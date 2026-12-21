@@ -588,6 +588,66 @@ test('跳过已下架分集，保留原始集号', async p => {
   assert.match(await p.innerText('#nowTitle'),/第 3 集/);
 });
 
+test('兴趣保存后乐园优先打开绘本，搜索支持多个关键词', async p => {
+  await p.tap('.tab[data-ch="me"]');
+  await p.tap('[data-me-edit="likes"]');
+  await p.tap('[data-opt="绘本"]');
+  await p.tap('[data-opt="汽车"]');
+  await p.tap('[data-me-save]');
+  await p.tap('.tab[data-ch="res"]');
+  assert.equal(await p.evaluate(()=>view.value),'book');
+  assert.deepEqual(await p.evaluate(()=>profile.likes),['绘本','汽车']);
+  assert.equal(await p.evaluate(()=>searchItems('spot where')[0].n),'Where’s Spot?');
+  await p.reload();
+  assert.deepEqual(await p.evaluate(()=>profile.likes),['绘本','汽车']);
+});
+
+test('周计划试听不改进度，易错词复习不重复打卡', async p => {
+  await p.evaluate(() => {
+    pstore.set('practice-log',{[todayIso()]:[{mode:'game',words:['cat','dog'],misses:['dog']}]});
+    go({mode:'plan'});
+  });
+  await p.tap('[data-week="2"]');
+  assert.match(await p.innerText('.sheet'),/第 2 周/);
+  await p.locator('.word-actions button').first().tap();
+  await p.tap('[data-week-close]');
+  await p.tap('details.pw summary');
+  await p.locator('[data-review]').first().tap();
+  assert.equal(await p.locator('[data-say]').count(),1);
+  await p.tap('[data-game="find"]');
+  assert.equal(await p.locator('[data-pick]').count(),3);
+  await p.tap('[data-pick="dog"]');
+  await p.tap('[data-gnext]');
+  await p.waitForSelector('details.pw[open]');
+  assert.deepEqual(await done(p),[]);
+  assert.equal(await p.evaluate(()=>planPos().weekN),1);
+});
+
+test('外部播放等待后可练图卡，完成不增加视频时长', async p => {
+  await enter(p);
+  assert.equal(await p.isVisible('[data-practice]'),false);
+  await p.clock.runFor(11500);
+  await p.tap('[data-practice]');
+  assert.equal(await p.locator('#player iframe').count(),0);
+  await p.locator('[data-say]').first().tap();
+  await finish(p,0);
+  assert.deepEqual(await done(p),[0]);
+  assert.deepEqual(await p.evaluate(()=>[use.sec,pstore.get('practice-log')[todayIso()][0].mode]),[0,'cards']);
+});
+
+test('小屏点读、连续听词与切页停止', async p => {
+  await p.setViewportSize({width:320,height:640});
+  await p.tap('.td-phrase');
+  await p.tap('.tab[data-ch="plan"]');
+  await p.tap('[data-go-game="listen"]');
+  await p.tap('[data-read-all]');
+  assert.equal(await p.locator('.gm-card[aria-current]').count(),1);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  await p.tap('[data-gback]');
+  assert.equal(await p.evaluate(()=>!voiceQueue.length && !curSrc && VOICE.paused),true);
+  assert.deepEqual(await done(p),[]);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {

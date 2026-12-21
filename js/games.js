@@ -24,6 +24,7 @@ const GPAL = [['#FFE1E6', '#F27A93'], ['#FFF1C2', '#E0A100'], ['#D9F1FF', '#3FA7
 const gpal = w => GPAL[Object.keys(WORD_PIC).indexOf(w) % GPAL.length];
 // 这周能玩的词：本周单词里有图的；不够 3 个就用动物
 function gameWords(T = todayTasks()) {
+  if (view.mode === 'game' && view.review) return {theme:'易错词复习', words:view.review};
   const week = T.week;
   const ws = week.words.filter(w => WORD_PIC[w]);
   // 本周的录音提前下载好（只下载一次），点卡片时马上出声
@@ -67,17 +68,30 @@ function gameLines(words) {
 function stopVoice() {
   voiceQueue = [];
   try { if (curSrc) { curSrc.onended = null; curSrc.stop(); } } catch (e) {}
-  curSrc = null; VOICE.pause();
+  curSrc = null; VOICE.onended = VOICE.onerror = null; VOICE.pause();
+  window.speechSynthesis?.cancel();
+  readingWord();
+}
+function readingWord(word) {
+  const button = document.querySelector('[data-read-all]');
+  if (!button) return;
+  button.textContent = word ? '停止朗读 · ' + word : '🔊 连续听词';
+  button.setAttribute('aria-pressed',String(!!word));
+  document.querySelectorAll('.gm-card').forEach(card => {
+    if (card.dataset.say === word) card.setAttribute('aria-current','true');
+    else card.removeAttribute('aria-current');
+  });
 }
 function say(lines) {
   stopVoice();
   voiceQueue = (Array.isArray(lines) ? lines : [lines]).filter(Boolean);
-  try { speechSynthesis.cancel(); } catch (e) {}
+
   const c = getCtx(); if (c && c.state !== 'running') c.resume().catch(() => {});   // 必须在点击里解锁
   playNext();
 }
 function playNext() {
-  const t = voiceQueue.shift(); if (!t) return;
+  const t = voiceQueue.shift(); if (!t) return stopVoice();
+  if (WORD_PIC[t]) readingWord(t);
   const hit = BUF.get(audioName(t)), c = actx;
   if (hit && c) {
     try {
@@ -88,9 +102,10 @@ function playNext() {
   }
   // 还没下载好：用 <audio> 边下边播
   VOICE.onended = playNext;
-  VOICE.onerror = () => { VOICE.onerror = null; speakTTS([t, ...voiceQueue].join(' ')); voiceQueue = []; };
+  VOICE.onerror = () => { const text = [t, ...voiceQueue].join(' '); stopVoice(); speakTTS(text); };
   VOICE.src = `audio/${audioName(t)}.mp3`;
-  const p = VOICE.play(); if (p && p.catch) p.catch(() => {});
+  const fail = VOICE.onerror;
+  VOICE.play()?.catch(() => { if (VOICE.onerror === fail) fail(); });
 }
 function speak(text) { return say(text); }
 function speakTTS(text) {
@@ -120,7 +135,8 @@ function newFind(first) {
 }
 function nextRound() {
   const { words } = gameWords(), w = G.order[G.round];
-  G.opts = shuffle([w, ...shuffle(words.filter(x => x !== w)).slice(0, 2)]);
+  const options = words.length < 3 ? [...new Set([...words,...GAME_FALLBACK])] : words;
+  G.opts = shuffle([w, ...shuffle(options.filter(x => x !== w)).slice(0, 2)]);
   G.picked = null; G.wrong = [];
 }
 const askText = w => WORD_PIC[w][2] ? `Where is the ${w}?` : `Find ${w}!`;
@@ -132,6 +148,7 @@ function gameView() {
   if (kind === 'listen') {
     return `<div class="gm gm-listen">${top}
       <div class="gm-say">${chick()}<p>${esc(theme)}<br><b>点一张卡，听啾啾读 🔊</b></p></div>
+      <button class="btn btn-gray" type="button" data-read-all aria-pressed="false">🔊 连续听词</button>
       <div class="gm-cards">${words.map((w, i) => { const [bg, deep] = gpal(w);
         return `<button class="gm-card" type="button" data-say="${esc(w)}" style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg">
           <span class="gm-spark" aria-hidden="true">⭐</span><span class="gm-circle">${pic(w)}</span><b${w.length > 7 ? ' class="long"' : ''}>${esc(w)}</b>${WORD_PIC[w][1] ? `<small>🔊 ${esc(WORD_PIC[w][1])}</small>` : ''}</button>`; }).join('')}</div>
@@ -147,15 +164,28 @@ function gameView() {
       return `<button class="gm-opt${ok ? (x === w ? ' right' : ' dim') : G.wrong.includes(x) ? ' wrong' : ''}" type="button" data-pick="${esc(x)}" style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1][i]}deg"${ok ? ' disabled' : ''}>
         ${ok && x === w ? '<span class="gm-ok" aria-hidden="true">✓</span><span class="gm-spark" aria-hidden="true">⭐</span>' : ''}<span class="gm-circle">${pic(x)}</span>${ok && x === w ? `<b>${esc(x)}</b>` : ''}</button>`; }).join('')}</div>
     <p class="gm-res">${ok ? `⭐ 答对啦！${esc(WORD_PIC[w][1] || w + '!')} ⭐` : G.wrong.length ? '再听一遍，找找看～' : '点一张图片'}</p>
-    ${ok ? `<button class="gm-next" type="button" data-gnext="1">${last ? (view.task != null ? '完成任务' : '再玩一次') : '下一个 ›'}</button>` : ''}
+    ${ok ? `<button class="gm-next" type="button" data-gnext="1">${last ? (view.task != null ? '完成任务' : view.review ? '完成复习' : '再玩一次') : '下一个 ›'}</button>` : ''}
     <p class="gm-tip">点错了也没关系，啾啾会再读一遍</p></div>`;
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.gback) { try { speechSynthesis.cancel(); stopVoice(); } catch (x) {} const en = navStack.pop(); return go(en ? en.view : { mode: 'home' }, { dir: 'back' }); }
-  if (b.dataset.game && view.mode === 'game') { if (b.dataset.game === 'find') newFind(); view.value = b.dataset.game; render(); if (b.dataset.game === 'find') speak(askText(G.order[0])); return; }
-  if (b.dataset.goGame) { if (b.dataset.goGame === 'find') { newFind(); say(askText(G.order[0])); } go({ mode: 'game', value: b.dataset.goGame }, { push: true, dir: 'fwd' }); return; }
+  if (b.dataset.review) {
+    const review = b.dataset.review.split('|').filter(w => WORD_PIC[w]);
+    if (!review.length) return;
+    G.order = [];
+    if (player.item != null) stopPlayer();
+    return go({mode:'game',value:'listen',review}, {push:true,dir:'fwd'});
+  }
+  if (b.hasAttribute('data-read-all')) {
+    if (b.getAttribute('aria-pressed') === 'true') return stopVoice();
+    say(gameWords().words);
+    return;
+  }
+  if (b.dataset.gback) { const en = navStack.pop(); return go(en ? en.view : { mode: 'home' }, { dir: 'back' }); }
+  if (b.dataset.game && view.mode === 'game') { stopVoice(); if (b.dataset.game === 'find') newFind(); view.value = b.dataset.game; render(); if (b.dataset.game === 'find') speak(askText(G.order[0])); return; }
+  if (b.dataset.goGame) { if (player.item != null) stopPlayer(); if (b.dataset.goGame === 'find') { newFind(); say(askText(G.order[0])); } go({ mode: 'game', value: b.dataset.goGame }, { push: true, dir: 'fwd' }); return; }
+  if ((b.dataset.story || b.dataset.say) && player.item != null) stopPlayer();
   if (b.dataset.story) { stopVoice(); return speakTTS(b.dataset.story); }
   if (b.dataset.say) {
     const w = b.dataset.say, x = WORD_PIC[w] || [];
@@ -171,6 +201,10 @@ document.addEventListener('click', e => {
     return;
   }
   if (b.dataset.gnext) {
+    if (view.review && G.round === G.order.length - 1) {
+      toast('复习完成，首次答对 ' + (G.order.length-G.misses.length) + ' / ' + G.order.length);
+      return go({mode:'plan',report:true});
+    }
     if (G.round >= G.order.length - 1 && view.task != null) return finishTask(view.task, view.date);
     if (G.round >= G.order.length - 1) newFind(); else { G.round++; nextRound(); }
     render(); speak(askText(G.order[G.round]));
@@ -195,6 +229,10 @@ const stories = [
 ];
 function lessonView() {
   const T = todayTasks(), x = T.tasks[view.task];
+  if (view.practice) return `<section class="tk"><h2>${esc(T.week.theme)} · 图卡练习</h2>
+    <p>点图听发音，和孩子一起说。完成后计入点读。</p>
+    <div class="gm-cards">${gameWords(T).words.map(w => `<button class="tk-tip" type="button" data-say="${esc(w)}">
+      <span class="gm-circle">${pic(w)}</span><b>${esc(w)}</b></button>`).join('')}</div></section>${taskPanel()}`;
   const i = Math.max(0,practiceWeeks.findIndex(([theme]) => theme === (aliases[T.week.theme] || T.week.theme)));
   const words = practiceWeeks[i][1].split(' '), talk = x.k === 2;
   const answers = ['dog cat duck','head nose eyes','milk water apple','red blue yellow','car bus','bath bed',

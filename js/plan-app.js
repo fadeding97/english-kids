@@ -115,15 +115,18 @@ const cleanEp = t => {
   return segs.find(x => !brand.test(x)) || segs[0] || t;
 };
 // 手编课、主题推荐和复习共用同一份合龄短片库。
+function fitsAge(it) {
+  if (!it.s.includes(stageFor(months))) return false;
+  const [lo,hi] = it.age.split('–').map(n => parseFloat(n) * (it.age.endsWith('个月') ? 1 : 12));
+  return months >= lo && months < hi;
+}
 const pools = new Map();
 function candidates(type, min, phonics) {
   const id = [months,planStage(),type,min,phonics].join('/');
   if (!pools.has(id)) {
     const list = [];
     for (const it of ITEMS) {
-      if (it.warn || it.t !== type || !it.s.includes(stageFor(months))) continue;
-      const [lo,hi] = it.age.split('–').map(n => parseFloat(n) * (it.age.endsWith('个月') ? 1 : 12));
-      if (!(months >= lo && months < hi) || (phonics && it.n !== 'Alphablocks')) continue;
+      if (it.warn || it.t !== type || !fitsAge(it) || (phonics && it.n !== 'Alphablocks')) continue;
       media(it)?.episodes.forEach((e,ep) => {
         if (usable(e) && e.duration >= 20 && e.duration <= min * 60) list.push({it,ep,e,key:JSON.stringify([planStage(),it.n,e.bvid,e.page || 1])});
       });
@@ -137,6 +140,8 @@ function todayTasks() {
   const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
   const theme = aliases[week.theme] || week.theme;
   const log = pstore.get('practice-log', {});
+  const likes = log[todayIso()]?.[0]?.likes || profile.likes || [];
+  const interests = likes.map(x => ({汽车:'出门去',躲猫猫:'家人捉迷藏',睡前故事:'睡前时光',唱跳律动:'小球动起来'})[x] || x);
   const past = Array.from({length:7}, (_,i) => (log[dkey(addDays(midnight(),-i-1))] || []).filter(v => v.stage === planStage()));
   const recent = past.slice(0,2).flat(), last = past.flat();
   const misses = last.flatMap(v => v.misses || []), tries = last.flatMap(v => v.words || []);
@@ -167,8 +172,10 @@ function todayTasks() {
       const rank = fixed.findIndex(x => x === it.n || (x.n === it.n && e.title.includes(x.t)));
       const hit = e.tags.topics.includes(theme);
       const seen = v => v.key === key;
+      const favorite = interests.length && (e.tags.topics.some(x => interests.includes(x))
+        || (likes.includes('唱跳律动') && /dance|clap|jump|律动/i.test(e.title)));
       const priority = (rank >= 0 ? 100 - (rank + fixed.length - pos.d % fixed.length) % fixed.length : 0)
-        + (hit ? 30 : 0) - (recent.some(seen) ? 20 : 0)
+        + (hit ? 30 : 0) + (favorite ? 3 : 0) - (recent.some(seen) ? 20 : 0)
         + (review && past[6].some(seen) ? 10 : 0) + (last.some(v => v.series === it.n) ? 1 : 0)
         + (easy ? -2 : ready ? 2 : 0) * Number(it.lv.slice(1));
       if (priority > score) { score = priority; choices = []; }
@@ -215,7 +222,7 @@ function recordTask(k, T, mode) {
   pstore.set('task-checks', state);
   const history = pstore.get('practice-log', {});
   history[date] = (history[date] || []).filter(v => v.key !== key);
-  history[date].push({key, mode, stage:planStage(), word:T.word, series:T.tasks[k].it?.n,
+  history[date].push({key, mode, likes:history[date][0]?.likes || profile.likes || [], stage:planStage(), word:T.word, series:mode === 'media' ? T.tasks[k].it.n : undefined,
     ...(mode === "game" ? {words:G.order, misses:G.misses} : {})});
   for (const d of Object.keys(history)) if (d < dkey(addDays(midnight(), -59))) delete history[d];
   pstore.set('practice-log', history);
@@ -344,7 +351,7 @@ function todayView() {
 </div>
       ${T.locked ? `<button class="td-lock" type="button" data-go-vip="1">第 ${PLAN_FREE_WEEKS + 1} 周起的主题计划是会员内容，现在是自由练习 · 了解会员 ›</button>` : ''}
     </section>
-    <section class="td-phrase"><span class="td-tag">💬 今天一句</span><div><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></div></section>
+    <button class="td-phrase" type="button" data-story="${esc(ph[0])}"><span class="td-tag">今天一句</span><strong><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></strong>🔊</button>
     <section class="sec">
       <div class="td-sechead"><h2 class="sec-h">本周计划 · 第 ${T.weekN} 周</h2><button type="button" data-ch="plan">全部计划</button></div>
       <button class="td-week" type="button" data-ch="plan"><span><b>主题：${esc(T.week.theme)}</b><small>${(T.week.round || T.weekN > T.ws.length) && !T.locked ? '主题复习' : esc(T.week.en)}</small></span><em>${ws.days} / 7 天</em></button>
@@ -361,12 +368,14 @@ function todayView() {
 function taskPanel(it) {
   if (view.task == null) return '';
   const T = todayTasks(), x = T.tasks[view.task];
-  if (!x || x.it !== it || x.key !== view.taskKey) return '';
+  if (!x || (x.it !== it && !view.practice) || x.key !== view.taskKey) return '';
   const done = doneToday(T), ok = done.includes(x.k);
+  const tip = view.practice ? '先听一遍，再指一指身边的实物。孩子用动作回应也很好。' : x.tip;
   const next = T.tasks.find(v => v.k !== x.k && !done.includes(v.k));
   return `<section class="tk">
-      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(taskTitle(x)) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
-      ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
+      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${view.practice ? ' · 图卡练习' : x.from ? '：' + esc(taskTitle(x)) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
+      ${it && !ok ? '<button hidden type="button" class="btn btn-gray" data-practice="1">播放不顺？用本周图卡练习</button>' : ''}
+      <div class="tk-tip"><b>家长怎么陪</b><span>${esc(tip)}</span></div>
       ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>今天练习 · ${esc(T.word)}</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
       ${ok ? '' : `<button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${next ? '完成，下一项 · ' + next.label : '完成，今天打卡'}</button>`}
       <div class="task-tools"><span>建议 ${x.min} 分钟${it && media(it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(it).episodes[x.ep].duration) : ''}</span>
@@ -380,7 +389,7 @@ function finishTask(k, date) {
     return go({ mode: 'home' });
   }
   if (doneToday(T).includes(k)) return;
-  const all = recordTask(k, T, x.it ? 'media' : x.t === 'game' ? 'game' : 'cards');
+  const all = recordTask(k, T, x.t === 'game' ? 'game' : x.it && !view.practice ? 'media' : 'cards');
   if (all) { if (player.item != null) stopPlayer(); navStack = []; return go({ mode: 'done' }, { dir: 'fwd' }); }
   const done = doneToday(T);
   const next = [0, 1, 2].find(i => !done.includes(i));
@@ -450,6 +459,9 @@ async function shareCard() {
 }
 
 /* ---------- 计划（新版） ---------- */
+function wordButtons(words) {
+  return words.map(w => `<button type="button" class="btn btn-gray" data-${WORD_PIC[w] ? 'say' : 'story'}="${esc(w)}">${esc(w)}</button>`).join('');
+}
 function growthReport(history, days) {
   const rows = Array.from({length:days*2}, (_,i) => history[dkey(addDays(midnight(),-i))] || []);
   const now = rows.slice(0,days).flat(), before = rows.slice(days).flat();
@@ -458,11 +470,12 @@ function growthReport(history, days) {
   return `<div class="tk-tip"><b>近 ${days} 天 · 完成 ${now.length} 项</b>
     <span>练习词汇 ${count(now)} 个${count(before) ? '，前 ' + days + ' 天 ' + count(before) + ' 个' : ''}</span>
     ${tries.length ? `<span>游戏首次答对 ${tries.length-misses.length} / ${tries.length}（${Math.round(100*(1-misses.length/tries.length))}%）</span>` : ''}
-    ${misses.length ? '<span>可以再练 ' + esc([...new Set(misses)].slice(0,3).join('、')) + '</span>' : ''}</div>`;
+    ${misses.length ? `<span>可以再练 ${esc([...new Set(misses)].slice(0,3).join('、'))}</span>
+      <button class="btn btn-gray" type="button" data-review="${esc([...new Set(misses)].slice(0,6).join('|'))}">复习易错词</button>` : ''}</div>`;
 }
 function planView2() {
   const pos = todayTasks(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
-  const pct = Math.min(100, months / 72 * 100), vip = isVip(), wk = ws[pos.w];
+  const vip = isVip(), wk = pos.week;
   const dots = Array.from({ length: 7 }, (_, i) => {
     const t = addDays(pos.weekStart, i), isToday = t === midnight(), ok = dayDone(t);
     const lab = isToday ? '今天' : WEEKDAY[new Date(t).getDay()];
@@ -475,7 +488,7 @@ function planView2() {
   const covers = Array.from({length:8}, (_,offset) => {
     const number = pos.weekN + offset + 1, i = (number - 1) % ws.length, w = ws[i];
     const lk = weekLocked(i), [bg, deep] = GPAL[i % GPAL.length];
-    return `<button class="pc2${lk ? ' lk' : ''}" type="button" ${lk ? 'data-go-vip="1"' : 'data-ch="plan"'} style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
+    return `<button class="pc2${lk ? ' lk' : ''}" type="button" ${lk ? 'data-go-vip="1"' : 'data-week="' + number + '"'} style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
       <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span>${lk ? `<span class="pc-lock">${ic('i-lock')}会员</span>` : ''}</span>
       <small>第 ${number} 周</small><b>${esc(w.theme)}</b></button>`;
   }).join('');
@@ -502,7 +515,7 @@ function planView2() {
     <p>家长重点：${esc(wk.focus)}</p>
     <div class="pt2-acts"><button type="button" data-ch="home">今天的 3 件事 ›</button>${wk.words && wk.words.some(v => WORD_PIC[v]) ? '<button type="button" data-go-game="listen">玩单词卡 ›</button>' : ''}</div>
   </section>
-  <details class="pw">
+  <details class="pw" ${view.report ? 'open' : ''}>
     <summary><b>成长报告 · 周报与月报</b></summary>
     <div class="tk"><b>年度目标 · ${esc(s.age)}</b><p>${esc(s.goal)}</p>
       ${growthReport(history,7)}${growthReport(history,30)}
@@ -593,8 +606,22 @@ async function exitElder() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.closest('.td-card,.el,.pt2,.td-week') && refreshDay()) return toast('新的一天，计划已更新');
+  if (t.dataset.week) {
+    const n = Number(t.dataset.week), ws = weeksFor(planStage()), w = ws[(n-1)%ws.length];
+    openSheet(`<div class="settings"><div class="set-head"><h3>第 ${n} 周 · ${esc(w.theme)}</h3>
+      <button class="btn btn-gray sm" type="button" data-week-close>完成</button></div>
+      <section class="tk"><p>${esc(w.focus)}</p><b>点词听发音</b>
+      <div class="word-actions">${wordButtons(w.words)}</div>
+      <small>提前试听不会更改今天的计划。</small></section></div>`);
+    return;
+  }
+  if (t.hasAttribute('data-week-close')) return closeSheet();
   if (t.dataset.task != null) return openTask(Number(t.dataset.task));
   if (t.dataset.taskDone != null) return finishTask(Number(t.dataset.taskDone), t.dataset.taskDate);
+  if (t.dataset.practice) {
+    stopPlayer();
+    return go({...view,mode:'lesson',practice:true});
+  }
   if (t.dataset.share) return shareCard();
   if (t.dataset.stickers) return openStickers();
   if (t.dataset.goVip) { if (!MEMBERSHIP) return; navStack = []; return go({ mode: 'vip' }); }

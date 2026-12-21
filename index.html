@@ -511,22 +511,6 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .res-filter { font-size: 14px; color: var(--label-2); margin-top: -18px; }
 .res-filter button { font-weight: 700; color: var(--label); display: inline-flex; align-items: center; gap: 2px; }
 .res-filter .ico { width: 12px; height: 12px; stroke-width: 2.8; transform: rotate(90deg); }
-.plan-age { display: grid; gap: 8px; margin-top: -12px; }
-.pa-bar { position: relative; height: 8px; border-radius: 4px; background: var(--fill-2); }
-.pa-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #34C759; }
-.pa-bar b { position: absolute; top: -5px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--bg); border: 4px solid var(--accent); box-sizing: border-box; }
-.pa-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--label-2); }
-.plan-age p { font-size: 14px; color: var(--label-2); } .plan-age p b { color: var(--label); }
-.route { display: grid; gap: 2px; background: var(--card); border-radius: 14px; padding: 10px 12px; }
-.rt { display: grid; grid-template-columns: 14px 90px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border-radius: 10px; font-size: 14px; color: var(--label-2); }
-.rt i { width: 10px; height: 10px; border-radius: 50%; background: var(--label-3); }
-.rt.done i { background: #34C759; }
-.rt.now { background: var(--bg); color: var(--label); font-weight: 700; }
-.rt.now i { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
-.rt-rec { font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 5px; padding: 1px 6px; margin-left: 6px; }
-.plan-soon { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--sep); color: var(--label-2); }
-.plan-soon .ico { width: 22px; height: 22px; flex: none; }
-.plan-soon div { display: grid; gap: 2px; } .plan-soon b { color: var(--label); font-size: 15px; } .plan-soon span { font-size: 13px; }
 .me .cell2 b { font-weight: 400; }
 .me-vip .cell2 { gap: 12px; }
 .vip-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
@@ -563,9 +547,9 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .td-task.ok .td-state { background: #34C759; }
 .td-task.ok .td-state .ico { width: 16px; height: 16px; stroke-width: 3; }
 .td-lock { font-size: 13px; color: var(--accent); text-align: left; line-height: 1.5; }
-.td-phrase { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; border: 1px solid var(--sep); max-width: 640px; }
+.td-phrase { text-align:left; color:inherit; width:100%; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; border: 1px solid var(--sep); max-width: 640px; }
 .td-tag { flex: none; font-size: 12px; font-weight: 700; color: var(--bg); background: var(--label); border-radius: 6px; padding: 3px 8px; }
-.td-phrase div { display: grid; gap: 2px; } .td-phrase b { font-size: 17px; } .td-phrase span { font-size: 13px; color: var(--label-2); }
+.td-phrase strong { display:grid; gap:2px; flex:1; font-weight:inherit; } .td-phrase b { font-size: 17px; } .td-phrase span { font-size: 13px; color: var(--label-2); }
 .td-sechead { display: flex; justify-content: space-between; align-items: baseline; }
 .td-sechead button, .td-sechead .pc-count { font-size: 14px; color: var(--accent); }
 .td-sechead .pc-count { color: var(--label-2); }
@@ -713,6 +697,13 @@ body.fun .grid .t-name { font-family: var(--round); font-weight: 800; color: var
 .gm-say { display: flex; align-items: center; gap: 10px; }
 .gm-say .chick { width: 64px; height: 64px; flex: none; }
 .gm-say p { margin: 0; background: var(--fun-card); border-radius: 18px 18px 18px 6px; padding: 10px 14px; font-size: 15px; box-shadow: 0 3px 0 rgba(0, 0, 0, .06); }
+.gm-card[aria-current] { outline:3px solid var(--deep); outline-offset:2px; }
+[data-read-all] { border-radius:22px; background:var(--fun-card); color:var(--fun-ink); }
+.word-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.word-actions button, [data-read-all], [data-review], [data-practice], [data-week-close], details.pw summary { min-height:44px; }
+details.pw summary { cursor:pointer; line-height:44px; }
+.tk-tip .gm-circle { width:72px; height:72px; margin:auto; }
+.tk-tip:has(.gm-circle) { justify-items:center; }
 .gm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; padding: 4px 4px 0; }
 @media (min-width: 761px) { .gm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 贴纸卡：马卡龙底 + 粗白边 + 微歪；图垫白圆，单词放彩色标签 */
@@ -978,26 +969,6 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 @media (min-width: 761px) { .tb-search { display: none; } }
 @media (max-width: 760px) { .topbar { left: 0; } }
 
-/* ---------- 首页顶部（方案 A） ---------- */
-.home-m, .home-d { display: grid; gap: 34px; min-width: 0; }
-.home-m { display: none; }
-@media (max-width: 760px) { .home-m { display: contents; } .home-d { display: none; } }
-.home-h { border-bottom: 0; padding-bottom: 0; align-items: flex-end; flex-wrap: nowrap; }
-.home-h .eyebrow { font-size: 13px; font-weight: 600; color: var(--label-2); letter-spacing: .02em; margin: 0 0 2px; }
-.home-acts { display: flex; align-items: center; gap: 14px; padding-bottom: 4px; }
-.hh-search { color: var(--accent); width: 30px; height: 34px; place-items: center; }
-.hh-search .ico { width: 23px; height: 23px; stroke-width: 2.2; }
-.hh-ava { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #8E8CF5, #5B4BD8); }
-.hh-ava .ico { width: 20px; height: 20px; stroke-width: 2.2; }
-.hh-search:active, .hh-ava:active { transform: scale(.9); transition: transform .18s var(--press); }
-/* 标题旁的难度按钮 */
-.hh-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.lv-btn { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 12px; border-radius: 15px; margin-top: 4px; white-space: nowrap;
-  font-size: 14px; font-weight: 600; color: var(--c, var(--label)); background: color-mix(in srgb, var(--c, var(--label-2)) 14%, transparent);
-  transition: transform var(--t-bouncy) var(--spring-bouncy); }
-.lv-btn b { font-weight: 800; margin-right: 2px; }
-.lv-btn .ico { width: 13px; height: 13px; stroke-width: 2.8; transform: rotate(90deg); }
-.lv-btn:active { transform: scale(.93); transition: transform .18s var(--press); }
 /* 难度选择面板 */
 .lvm .group { background: var(--card); }
 .lvm-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 24px; gap: 12px; align-items: center; width: 100%; padding: 11px 14px; text-align: left; position: relative; }
@@ -1009,19 +980,6 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .lvm-txt em { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 14%, transparent); }
 .lvm-txt small { font-size: 13px; color: var(--label-2); line-height: 1.35; }
 .lvm-check { color: var(--accent); } .lvm-check .ico { width: 20px; height: 20px; stroke-width: 2.6; }
-/* 毛玻璃悬浮条：往下滑时吸在顶栏下方，内容从后面透过来 */
-.seg { position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 16; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 4px; border-radius: 18px; margin: -14px -4px 0; max-width: 560px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: saturate(180%) blur(22px); -webkit-backdrop-filter: saturate(180%) blur(22px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .12), inset 0 0 0 .5px color-mix(in srgb, var(--bg) 70%, transparent), 0 0 0 .5px rgba(0, 0, 0, .06); }
-.sg { position: relative; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 8px; border-radius: 14px; color: var(--label); min-width: 0;
-  transition: background .2s ease, box-shadow .2s ease, transform var(--t-bouncy) var(--spring-bouncy); }
-.sg b { font-size: 16px; font-weight: 800; color: var(--c, var(--label)); }
-.sg small { font-size: 11px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.sg.on { background: color-mix(in srgb, var(--bg) 92%, transparent); box-shadow: 0 3px 10px rgba(0, 0, 0, .12); }
-.sg.on small { color: var(--label); font-weight: 600; }
-.sg:active { transform: scale(.95); transition: transform .18s var(--press); }
-.sg-dot { position: absolute; top: 6px; right: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--accent)); }
-
 /* 右上角放大镜（手机） */
 .page-h { position: relative; }
 .h-search { position: absolute; top: 4px; right: 0; width: 30px; height: 34px; background: none; color: var(--accent); }
@@ -1057,24 +1015,7 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .me .me-h:first-of-type { margin-top: 14px; }
 .me .cell2 .ico { width: 16px; height: 16px; vertical-align: -3px; }
 
-/* ---------- 首页难度标签 ---------- */
-.lv-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -6px -16px 0; padding: 2px 16px 4px; }
-.lv-chips::-webkit-scrollbar { display: none; }
-.lvc { position: relative; flex: none; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--fill-2); color: var(--label); font-size: 14px; white-space: nowrap;
-  display: inline-flex; align-items: center; gap: 4px; transition: background .2s ease, color .2s ease, transform var(--t-bouncy) var(--spring-bouncy); }
-.lvc b { font-weight: 800; color: var(--b, var(--label)); }
-.lvc i { width: 6px; height: 6px; border-radius: 50%; background: var(--b, var(--accent)); margin-left: 2px; }
-.lvc.on { color: #fff; background: linear-gradient(160deg, var(--a, var(--label)), var(--b, var(--label))); }
-.lvc.on b { color: #fff; } .lvc.on i { background: #fff; }
-.lvc:not([style]).on { background: var(--label); color: var(--bg); }
-.lvc:active { transform: scale(.94); transition: transform .18s var(--press), background 0s; }
-.lv-note { font-size: 13px; color: var(--label-2); margin-top: -8px; }
-.lv-note b { color: var(--label); }
-.lv-note button { color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.lv-note .ico { width: 12px; height: 12px; stroke-width: 2.6; }
 .empty-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
-@media (min-width: 761px) { .lv-chips { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; } }
-
 /* ---------- 难度分级 ---------- */
 .lv-dot { width: 19px; height: 19px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(160deg, var(--a), var(--b)); flex: none; }
 .sec-sub2 { font-size: 14px; color: var(--label-2); margin-top: -4px; }
@@ -1280,9 +1221,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=goals1"></script>
+<script src="js/plan-app.js?v=family1"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=goals1"></script>
+<script src="js/games.js?v=family1"></script>
 <script>
 
 const LINKS = {
@@ -1292,7 +1233,7 @@ const LINKS = {
   play: [['B站看示范', q => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(q)]],
 };
 const PACE = ['', '慢', '中', '快'];
-const APP_VERSION = '啾啾英语 · 连播 v4';
+const APP_VERSION = '啾啾英语 · 家庭练习版';
 
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -1394,7 +1335,7 @@ function shelf(key, title, items, more, kind = 'sq') {
 /* ---------- chrome ---------- */
 function curNav() {
   const v = view.mode === 'detail' ? (navStack.find(e => e.view.mode !== 'detail') || { view: { mode: 'home' } }).view : view;
-  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : v.mode === 'vip' ? 'me' : v.mode === 'done' ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
+  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : v.mode === 'vip' ? 'me' : ['done','lesson'].includes(v.mode) ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
 }
 function renderChrome() {
   const cur = curNav();
@@ -1403,8 +1344,6 @@ function renderChrome() {
     `<button class="nav-item" type="button" data-ch="${k}" aria-current="${k === cur}">${ic(i)}${l}</button>`).join('');
   $('navMe').innerHTML = `<button class="nav-item" type="button" data-ch="me" aria-current="${cur === 'me'}">${ic('i-user')}我的</button>`;
   $('navLevels').innerHTML = '';
-  void LEVELS.map(l =>
-    `<button class="nav-item" type="button" data-level="${l.id}" aria-current="${'lv:' + l.id === cur}"><span class="lv-dot" style="--a:${l.color[0]};--b:${l.color[1]}">${l.id.slice(1)}</span>${l.id} ${l.name}</button>`).join('');
   syncAgeLabels();
   const tabs = [['home', '今天', 'i-sun'], ['plan', '计划', 'i-cal'], ['res', '乐园', 'i-grid'], ['me', '我的', 'i-user']];
   $('tabbar').innerHTML = tabs.map(([k, l, i]) => `<button class="tab${k === bounceTab ? ' bounce' : ''}" type="button" data-ch="${k}" aria-current="${k === cur}">${ic(i)}${l}</button>`).join('');
@@ -1437,24 +1376,6 @@ function lvEmpty(what) {
     <p>这一级的内容大多适合更大的孩子。可以先看全部难度，或者看看这一级都有什么。</p>
     <div class="empty-acts"><button class="btn btn-accent" type="button" data-lvpick="">看全部难度</button><button class="btn btn-gray" type="button" data-level="${lvPick}">了解 ${lvPick} ${lvOf(lvPick).name}</button></div></div>`;
 }
-function lvChips() {
-  const sl = STAGE_LV[stage] || [];
-  const seg = (id, a, b, c) => `<button class="sg${lvPick === id ? ' on' : ''}" type="button" role="radio" aria-checked="${lvPick === id}" data-lvpick="${id}"${c ? ` style="--c:${c}"` : ''}>
-    <b>${a}</b><small>${b}</small>${sl.includes(id) ? '<i class="sg-dot" aria-label="建议"></i>' : ''}</button>`;
-  return `<div class="seg" role="radiogroup" aria-label="难度">${seg('', '全部', '所有难度')}${LEVELS.map(l => seg(l.id, l.id, l.name, l.color[1])).join('')}</div>`;
-}
-function lvChipsDesk() {
-  const sl = STAGE_LV[stage] || [];
-  const chip = (id, label, c) => `<button class="lvc${lvPick === id ? ' on' : ''}" type="button" data-lvpick="${id}" aria-pressed="${lvPick === id}"${c ? ` style="--a:${c[0]};--b:${c[1]}"` : ''}>${label}${sl.includes(id) ? '<i aria-label="建议"></i>' : ''}</button>`;
-  const cur = lvPick && lvOf(lvPick);
-  return `<div class="lv-chips" role="group" aria-label="难度">${chip('', '全部')}${LEVELS.map(l => chip(l.id, `<b>${l.id}</b> ${l.name}`, l.color)).join('')}</div>
-    <p class="lv-note">${cur ? `<span>${esc(cur.desc)}</span> <button type="button" data-level="${cur.id}">了解 ${cur.id}${ic('i-right')}</button>`
-      : `宝宝 ${fmtAge(months)}，一般从 <b>${sl.join('–')}</b> 开始（带圆点的），儿歌、动画、绘本页会跟着这里的选择显示。<button type="button" data-ch="me">改月龄${ic('i-right')}</button>`}</p>`;
-}
-/* 首页顶部：手机用新版（方案 A），电脑保持原样 */
-function homeTop(sub) {
-  return `<div class="home-m">${homeHead()}</div><div class="home-d">${pageHead('今天', sub, true)}${lvChipsDesk()}</div>`;
-}
 /* 难度选择面板（从底部弹出） */
 function openLvMenu() {
   const sl = STAGE_LV[stage] || [];
@@ -1468,56 +1389,9 @@ function openLvMenu() {
   </div>`);
   document.querySelector('[data-close-lvm]').addEventListener('click', () => closeSheet(true));
 }
-function homeHead() {
-  const l = lvPick && lvOf(lvPick);
-  return `<header class="page-h home-h"><div class="hh-title"><h1>今天</h1>
-      <button class="lv-btn" type="button" data-lv-menu="1" aria-label="选择难度"${l ? ` style="--c:${l.color[1]}"` : ''}>${l ? `<b>${l.id}</b>${l.name}` : '全部难度'}${ic('i-right')}</button></div>
-    <div class="home-acts"><button class="hh-search m-only" type="button" data-ch="search" aria-label="搜索">${ic('i-search')}</button></div></header>`;
-}
 function noVideo() {
   return `<div class="empty"><h3>这个阶段先不看动画</h3>
     <p>${stageById(stage).screen}先把儿歌、绘本和日常英语做好。</p></div>`;
-}
-
-function homeView() {
-  const s = stageById(stage), list = inStage();
-  if (!list.length) return homeTop(esc(filterText())) + lvEmpty('内容');
-  const feat = list.find(i => i.n === s.feature) || list[0];
-  const picks = [[feat, '本阶段首推']];
-  const labels = { song: '每天磨耳朵', book: '今晚读这本', video: '这周看这部', play: '今天玩这个' };
-  ['song', 'book', 'video', 'play'].forEach(t => {
-    const it = list.find(i => i.t === t && i.id !== feat.id);
-    if (it) picks.push([it, labels[t]]);
-  });
-  let html = homeTop(`${esc(filterText())} · ${esc(s.title)}`);
-  // 继续观看：最近看过、还没看完的（按最近时间）
-  const recent = Object.entries(progress)
-    .map(([n, p]) => ({ it: ITEMS.find(i => i.n === n), p }))
-    .filter(x => x.it && media(x.it))
-    .sort((a, b) => b.p.at - a.p.at).slice(0, 8);
-  if (recent.length) html += `<section class="sec">${head('继续观看', { mode: 'me' })}${pagers('recent')}<div class="row sq" id="row-recent">${recent.map(({ it, p }) => {
-    const m = media(it), e = m.episodes[p.ep] || m.episodes[0];
-    const pct = e.duration ? Math.min(100, Math.round(p.t / e.duration * 100)) : 0;
-    return `<button class="tile" type="button" data-id="${it.id}">${art(it, `<span class="a-progress"><i style="width:${pct}%"></i></span>${play}`)}
-      <span class="t-name">${esc(it.cn)}</span><span class="t-sub">${m.episodes.length > 1 ? `看到第 ${p.ep + 1} 集` : '看到 ' + fmtDur(p.t)}</span></button>`;
-  }).join('')}</div></section>`;
-  html += `<section class="sec">${head('为宝宝精选')}${pagers('picks')}<div class="row big" id="row-picks">${picks.map(([it, e]) => pick(it, e)).join('')}</div></section>`;
-  html += `<section class="sec">${head('本阶段怎么做')}<div class="guide">
-      <div><h3>${esc(s.title)}</h3><p class="goal">${esc(s.goal)}</p><p class="screen">${ic('i-clock')}<span>${esc(s.screen)}</span></p></div>
-      <div><div class="steps">${s.how.map((h, i) => `<div class="step"><em>${i + 1}</em><span>${esc(h)}</span></div>`).join('')}</div>
-        <div class="phr" aria-label="常用英文短句">${s.phrases.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
-    </div></section>`;
-  Object.entries(TAGS).forEach(([k, label]) => {
-    const items = list.filter(i => i.tg.includes(k));
-    if (items.length >= 3) html += shelf('tag-' + k, label, items, { mode: 'tag', value: k });
-  });
-  Object.entries(TYPES).forEach(([k, [label]]) => {
-    const items = list.filter(i => i.t === k);
-    if (items.length >= 4) html += shelf('type-' + k, '全部' + label, items, { mode: 'type', value: k }, 'tracks');
-    else if (items.length) html += shelf('type-' + k, '全部' + label, items, { mode: 'type', value: k });
-  });
-  if (!lvPick && !list.some(i => i.t === 'video')) html += noVideo();
-  return html;
 }
 
 const PARK_EMOJI = { song: '🎵', video: '📺', book: '📖', play: '🤲' };
@@ -1539,28 +1413,6 @@ function gridView(title, subText, items, empty) {
     (items.length ? `<div class="grid">${items.map(tile).join('')}</div>` : empty);
 }
 
-function planView() {
-  const s = stageById(stage), pct = Math.min(100, months / 72 * 100);
-  const sl = STAGE_LV[stage] || [];
-  return `${pageHead('计划', '按月龄的英语启蒙路线')}
-  <div class="plan-age">
-    <div class="pa-bar"><i style="width:${pct}%"></i><b style="left:${pct}%"></b></div>
-    <div class="pa-ticks"><span>0 岁</span><span>2 岁</span><span>4 岁</span><span>6 岁</span></div>
-    <p><b>宝宝 ${fmtAge(months)}</b> · ${s.age}：${esc(s.title)}</p>
-  </div>
-  <section class="sec">${head('本阶段怎么做')}<div class="guide">
-      <div><h3>${esc(s.title)}</h3><p class="goal">${esc(s.goal)}</p><p class="screen">${ic('i-clock')}<span>${esc(s.screen)}</span></p></div>
-      <div><div class="steps">${s.how.map((h, i) => `<div class="step"><em>${i + 1}</em><span>${esc(h)}</span></div>`).join('')}</div>
-        <div class="phr" aria-label="常用英文短句">${s.phrases.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
-  </div></section>
-  <section class="sec">${head('启蒙路线图')}<div class="route">${STAGES.map(x => {
-    const st = x.id === stage ? 'now' : STAGES.indexOf(x) < STAGES.indexOf(s) ? 'done' : '';
-    return `<div class="rt ${st}"><i></i><span class="rt-age">${x.age}</span><span class="rt-t">${esc(x.title)}</span></div>`;
-  }).join('')}</div></section>
-  <section class="sec">${head('难度分级')}<div class="settings"><div class="group">${LEVELS.map(l =>
-    `<button class="cell2" type="button" data-level="${l.id}"><span><span class="lv-dot" style="--a:${l.color[0]};--b:${l.color[1]};display:inline-grid;margin-right:8px;vertical-align:-3px">${l.id.slice(1)}</span>${l.id} ${l.name}${sl.includes(l.id) ? ' <em class="rt-rec">建议</em>' : ''}</span><b>›</b></button>`).join('')}</div></div></section>
-  <div class="plan-soon">${ic('i-cal')}<div><b>每周计划即将上线</b><span>每天 3 件事、打卡和成长分享卡，正在制作中</span></div></div>`;
-}
 function levelView() {
   const l = lvOf(view.value), i = LEVELS.indexOf(l), next = LEVELS[i + 1];
   const all = ITEMS.filter(x => x.lv === l.id)
@@ -1579,9 +1431,16 @@ function levelView() {
   return html;
 }
 
+// 手机浮层与桌面共用搜索，优先展示当前月龄能直接播放的内容。
+function searchItems(q) {
+  const terms = (aliases[q] || q).toLowerCase().split(/\s+/);
+  const score = i => 8 * (i.n.toLowerCase() === q || i.cn === q) + 4 * fitsAge(i)
+    + 2 * !!media(i) + profile.likes.includes(TYPES[i.t][0]);
+  return q ? ITEMS.filter(i => terms.every(w => i.search.includes(w))).sort((a,b) => score(b)-score(a)) : [];
+}
 function searchView() {
   const q = query.toLowerCase();
-  const items = q ? ITEMS.filter(i => i.search.includes((aliases[q] || q).toLowerCase())) : [];
+  const items = searchItems(q);
   return pageHead('搜索', q ? `“${esc(query)}” · 全部年龄 · ${items.length} 项` : '按中文名或英文名搜索', false) +
     `<label class="m-search" for="mq">${ic('i-search')}<input id="mq" type="search" placeholder="儿歌、动画、绘本" value="${esc(query)}"></label>` +
     (q ? (items.length ? `<div class="grid">${items.map(tile).join('')}</div>` : `<div class="empty"><h3>无结果</h3><p>试试 Peppa、佩奇、翻翻书。</p></div>`)
@@ -1792,6 +1651,7 @@ function syncDock() {
 function playItem(id, idx, { resume = false, instant = false, continuing = false } = {}) {
   const it = ITEMS[id], m = media(it);
   if (!m) return;
+  stopVoice();
   const saved = progress[it.n];
   if (idx == null) { idx = saved ? saved.ep : (m.start || 0); resume = true; }
   idx = Math.max(0, Math.min(m.episodes.length - 1, idx));
@@ -2027,6 +1887,8 @@ function updateElapsed() {
   if (!player.confirmed) confirm.textContent = confirmLabel();
   bar.querySelector('[data-replay]').hidden = player.confirmed && !player.continuing;
   bar.querySelector('[data-stop-play]').hidden = !player.confirmed && !player.continuing;
+  const alternative = document.querySelector('[data-practice]');
+  if (alternative) alternative.hidden = player.confirmed || player.waiting < 10 || bar.hidden;
   const elapsed = $('elapsed');
   if (!player.confirmed) {
     if (settings.limit) elapsed.textContent = '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认';
@@ -2186,7 +2048,7 @@ function openSheet(html, onDismiss) {
   wrap.innerHTML = `<div class="sheet-scrim"></div><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('open'));
-  wrap.querySelector('.sheet-scrim').addEventListener('click', () => { closeSheet(); onDismiss && onDismiss(); });
+  wrap.querySelector('.sheet-scrim').addEventListener('click', () => closeSheet());
   sheetClose = onDismiss;
   const sheet = wrap.querySelector('.sheet');
   sheet.focus();
@@ -2194,6 +2056,7 @@ function openSheet(html, onDismiss) {
 }
 function closeSheet(silent) {
   const wrap = document.querySelector('.sheet-wrap:not(.closing)'); if (!wrap) return;
+  if (wrap.querySelector('[data-week-close]')) stopVoice();
   wrap.classList.remove('open');
   wrap.classList.add('closing');
   setTimeout(() => wrap.remove(), 320);
@@ -2351,16 +2214,22 @@ function openMeEdit(kind) {
     return;
   }
   const multi = kind === 'likes', opts = multi ? LIKE_OPTS : ENV_OPTS;
-  const on = o => multi ? profile.likes.includes(o) : profile.env === o;
+  let likes = profile.likes, env = profile.env;
+  const on = o => multi ? likes.includes(o) : env === o;
   const sh = openSheet(`<div class="settings"><div class="set-head"><h3>${multi ? '宝宝喜欢（可多选）' : '家里的英语环境'}</h3><button class="btn btn-accent sm" type="button" data-me-save="1">完成</button></div>
     <div class="group">${opts.map(o => `<button class="cell2" type="button" data-opt="${o}"><span>${o}</span><span class="me-check" aria-hidden="true">${on(o) ? ic('i-check') : ''}</span></button>`).join('')}</div>
-    <p class="group-f">${multi ? '「今天」会优先推荐宝宝喜欢的内容（即将上线）。' : '用来调整每天推荐的难度。'}</p></div>`);
+    <p class="group-f">${multi ? '内容类型用于乐园和搜索，主题兴趣用于每日推荐。已打卡时，新兴趣从明天生效。' : '用来调整每天推荐的难度。'}</p></div>`);
   sh.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.meSave) return save();
+    if (b.dataset.meSave) {
+      const preferred = Object.keys(TYPES).find(k => likes.includes(TYPES[k][0]) && inStage().some(i => i.t === k));
+      if (multi && preferred) store.set('res-type',preferred);
+      Object.assign(profile,{likes,env});
+      return save();
+    }
     const o = b.dataset.opt; if (!o) return;
-    if (multi) { profile.likes = on(o) ? profile.likes.filter(x => x !== o) : [...profile.likes, o]; }
-    else profile.env = o;
+    if (multi) { likes = on(o) ? likes.filter(x => x !== o) : [...likes, o]; }
+    else env = o;
     sh.querySelectorAll('[data-opt]').forEach(x => { x.querySelector('.me-check').innerHTML = on(x.dataset.opt) ? ic('i-check') : ''; });
     if (!multi) save();
   });
@@ -2504,6 +2373,7 @@ function restoreRows(m) {
 const toTop = () => window.scrollTo({ top: 0, behavior: 'instant' });
 
 function go(v, { keep = false, push = false, dir = 'fade', from = null } = {}) {
+  if (v.mode !== 'game' || v.value !== 'find') stopVoice();
   transition(() => {
     if (push) navStack.push({ view, y: window.scrollY, rows: rowPositions() });
     else if (v.mode !== 'detail') navStack = [];
@@ -2715,7 +2585,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') goBack(); })
 /* 手机搜索：iOS 式浮层。点放大镜 → 搜索栏从顶部滑入、键盘立即弹出、内容淡入；结果只在浮层里刷新，不重绘整页 */
 function sovResults() {
   const q = $('sovq').value.trim().toLowerCase();
-  const items = q ? ITEMS.filter(i => i.search.includes((aliases[q] || q).toLowerCase())) : [];
+  const items = searchItems(q);
   $('sovBody').innerHTML = q
     ? (items.length ? `<p class="sov-h">${items.length} 个结果</p><div class="grid">${items.map(tile).join('')}</div>`
       : `<div class="empty"><h3>没有找到</h3><p>试试 Peppa、佩奇、翻翻书。</p></div>`)
@@ -2747,6 +2617,7 @@ function onSearch(v, fromMobile) {
   clearTimeout(qt);
   qt = setTimeout(() => {
     if (fromMobile) {
+      if (!$('mq')) return;
       const pos = $('mq').selectionStart;
       view = { mode: 'search' }; render();
       const m = $('mq'); m.focus(); try { m.setSelectionRange(pos, pos); } catch (e) {}
