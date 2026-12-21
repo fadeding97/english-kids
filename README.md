@@ -52,6 +52,14 @@ B 站外嵌播放器不提供可靠的播放、暂停或结束通知。连播按
 2. 运行 `node scripts/build-media.mjs`。
 3. 刷新页面。
 
+## 主题与可用性
+
+`js/catalog.js` 按标题匹配主题。难度沿用系列级别，没有明确线索时沿用系列场景和练习目标。手编课程见 `data/plan.js`。
+
+`node scripts/check-media.cjs` 按 BV 号核对公开分集目录，只更新 `data/unavailable.js`。超时和限流保留原状态。检查不覆盖地区限制、登录要求或实际音视频播放。
+
+工作流合入默认分支后，GitHub Actions 每天北京时间 03:17 检查一次。仅在状态变化时提交清单，需允许工作流写入该分支。
+
 ## 部署
 
 把整个文件夹（`scripts/` 可以不传）上传到任意静态托管即可，例如 GitHub Pages、Cloudflare Pages、Vercel。使用国内服务器需要 ICP 备案。

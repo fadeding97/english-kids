@@ -111,9 +111,11 @@ if (window.speechSynthesis) speechSynthesis.getVoices();   // 先加载语音列
 
 const G = { round: 0, order: [], opts: [], picked: null, wrong: [] };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function newFind() {
+function newFind(first) {
   const { words } = gameWords();
-  G.order = shuffle(words); G.round = 0; nextRound();
+  G.order = shuffle(words);
+  if (words.includes(first)) G.order = [first, ...G.order.filter(w => w !== first)];
+  G.round = 0; nextRound();
 }
 function nextRound() {
   const { words } = gameWords(), w = G.order[G.round];

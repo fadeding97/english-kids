@@ -1277,10 +1277,12 @@ a.cell2 { text-decoration: none; }
 
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
+<script src="data/unavailable.js"></script>
+<script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=phase2b"></script>
+<script src="js/plan-app.js?v=topics1"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=phase2b"></script>
+<script src="js/games.js?v=topics1"></script>
 <script>
 
 const LINKS = {
@@ -1323,7 +1325,7 @@ let query = '';
 
 /* ---------- building blocks ---------- */
 const MEDIA_ = window.MEDIA || {};
-const media = it => MEDIA_[it.n];
+const media = it => MEDIA_[it.n]?.episodes.some(usable) ? MEDIA_[it.n] : null;
 // 原播放源整套失效时只展示外部正版入口，不参与站内连播。
 const officialPages = {
   'Super Simple Songs': ['官方儿歌库', 'https://supersimple.com/super-simple-songs/'],
@@ -1579,15 +1581,15 @@ function levelView() {
 
 function searchView() {
   const q = query.toLowerCase();
-  const items = q ? ITEMS.filter(i => (i.n + i.cn + i.why + i.o).toLowerCase().includes(q)) : [];
+  const items = q ? ITEMS.filter(i => i.search.includes((aliases[q] || q).toLowerCase())) : [];
   return pageHead('搜索', q ? `“${esc(query)}” · 全部年龄 · ${items.length} 项` : '按中文名或英文名搜索', false) +
     `<label class="m-search" for="mq">${ic('i-search')}<input id="mq" type="search" placeholder="儿歌、动画、绘本" value="${esc(query)}"></label>` +
     (q ? (items.length ? `<div class="grid">${items.map(tile).join('')}</div>` : `<div class="empty"><h3>无结果</h3><p>试试 Peppa、佩奇、翻翻书。</p></div>`)
        : `<div class="grid">${ITEMS.filter(i => i.tg.includes('classic')).map(tile).join('')}</div>`);
 }
 
-const epLi = (e, i) => `<li><button class="ep" type="button" data-ep="${i}">
-        <span class="ep-n">${i + 1}</span><span class="ep-t">${esc(e.title)}</span><span class="ep-d">${fmtDur(e.duration)}</span></button></li>`;
+const epLi = (e, i) => `<li><button class="ep" type="button" data-ep="${i}"${usable(e) ? '' : ' disabled'}>
+        <span class="ep-n">${i + 1}</span><span class="ep-t">${esc(e.title)}</span><span class="ep-d">${usable(e) ? fmtDur(e.duration) : '已失效'}</span></button></li>`;
 const epShown = (it, m) => { const cur = Math.max(progress[it.n]?.ep || 0, player.item === it.id ? player.idx : 0); return Math.max(48, cur + 12); };
 function detailView() {
   const it = ITEMS[view.value];
@@ -1630,6 +1632,7 @@ function detailView() {
         <h1>${esc(it.cn)}</h1>
         <p class="en">${esc(it.n)}</p>
         <p class="meta"><button class="lv-pill" type="button" data-level="${it.lv}" style="--a:${lvOf(it.lv).color[0]};--b:${lvOf(it.lv).color[1]}">${it.lv} · ${lvOf(it.lv).name}</button> ${TYPES[it.t][0]}${it.o ? ' · ' + esc(it.o) : ''} · ${it.age} · 节奏${PACE[it.pace]} · ${esc(it.len)}</p>
+        <p class="meta" id="lessonTags">${esc(it.tags.scene)} · ${esc(it.tags.goal)}</p>
         <div class="album-actions">${actions}</div>
         <p class="why">${esc(it.why)}</p>
         ${it.tip ? `<p class="tip ${it.warn ? 'warn' : ''}">${esc(it.tip)}</p>` : ''}
@@ -1686,9 +1689,13 @@ const limitSec = () => settings.limit ? settings.limit * 60 + use.bonus : Infini
 const remaining = () => limitSec() - use.sec;
 
 const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false, confirmed: false, continuing: false, startMode: 'sound', waiting: 0 };
+// 跳过下架分集，保留原始分集序号，避免旧进度错位。
+function nextPlayable() {
+  return player.item == null ? -1 : media(ITEMS[player.item]).episodes.findIndex((e,i) => i > player.idx && usable(e));
+}
 function canAutoNext() {
   return settings.autoNext && !settings.loop && player.item != null && player.dur > 0 &&
-    player.idx + 1 < media(ITEMS[player.item]).episodes.length;
+    nextPlayable() >= 0;
 }
 // 每次创建 iframe 时决定一次，后续计时、提示和发给 B站的参数保持一致。
 function playbackStartMode() {
@@ -1764,16 +1771,17 @@ function syncMini() {
   $('miniArt').innerHTML = m.cover ? `<img src="${esc(coverUrl(m.cover, 96))}" alt="" referrerpolicy="no-referrer">` : '';
   $('miniTitle').textContent = it.cn;
   $('miniSub').textContent = player.locked ? '今天的观看时间到啦' : !player.confirmed ? '点此返回，确认播放后计时' : (player.listen ? '只听声音 · ' : '') + (m.episodes.length > 1 ? `第 ${player.idx + 1} 集 · ${e.title}` : e.title);
-  $('miniNext').hidden = player.idx >= m.episodes.length - 1 || player.locked;
+  $('miniNext').hidden = nextPlayable() < 0 || player.locked;
   $('miniProg').style.width = player.dur ? Math.min(100, player.t / player.dur * 100) + '%' : '0%';
 }
 /* 详情页上和播放相关的文字（标题、下一集、选集高亮）只在“正在播的这一条”的详情页更新 */
 function syncDock() {
   if (!isHere()) return;
   const m = media(ITEMS[player.item]), e = m.episodes[player.idx];
+  $('lessonTags').textContent = [e.tags.level,e.tags.scene,e.tags.goal].join(' · ');
   $('nowTitle').textContent = m.episodes.length > 1 ? `第 ${player.idx + 1} 集 · ${e.title}` : e.title;
   $('biliLink').href = `https://www.bilibili.com/video/${e.bvid}?p=${e.page || 1}`;
-  $('nextBtn').hidden = player.idx >= m.episodes.length - 1;
+  $('nextBtn').hidden = nextPlayable() < 0;
   document.querySelectorAll('.ep').forEach(b => b.setAttribute('aria-current', String(Number(b.dataset.ep) === player.idx)));
   const b = $('listenBtn');
   $('loopBtn')?.setAttribute('aria-pressed', String(!!settings.loop));
@@ -1787,6 +1795,11 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
   const saved = progress[it.n];
   if (idx == null) { idx = saved ? saved.ep : (m.start || 0); resume = true; }
   idx = Math.max(0, Math.min(m.episodes.length - 1, idx));
+  if (!usable(m.episodes[idx])) {
+    const next = m.episodes.findIndex((e,i) => i > idx && usable(e));
+    idx = next < 0 ? m.episodes.findIndex(usable) : next;
+    toast('原分集已下架，播放第 ' + (idx + 1) + ' 集');
+  }
   const box = $('player');
   const here = view.mode === 'detail' && view.value === id;
   const wrap = here ? $('stagePlayer') : null;
@@ -1801,7 +1814,7 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
     const sameItem = player.item === id;
     clearInterval(player.tick); clearInterval(player.countdown);
     if (wrap) { wrap.hidden = false; document.querySelector('.album')?.classList.add('playing'); }
-    player.continuing = continuing && sameItem && idx === player.idx + 1 && player.confirmed && canAutoNext();
+    player.continuing = continuing && sameItem && idx === nextPlayable() && player.confirmed && canAutoNext();
     player.item = id; player.idx = idx; player.t = 0; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
     player.confirmed = false; player.waiting = 0;
     if (!sameItem) player.listen = wantListen(it);
@@ -1922,8 +1935,9 @@ function confirmLabel() {
   return canAutoNext() ? '开始连播' : '开始计时';
 }
 function nextEpisode() {
-  if (player.item == null || player.locked || player.idx + 1 >= media(ITEMS[player.item]).episodes.length) return;
-  playItem(player.item, player.idx + 1, { instant: true, continuing: !player.endShown });
+  const idx = nextPlayable();
+  if (player.locked || idx < 0) return;
+  playItem(player.item, idx, { instant: true, continuing: !player.endShown });
 }
 const needsSoundTap = () => player.startMode === 'tap';
 async function prepareContinuation(frame) {
@@ -1990,7 +2004,7 @@ function onTick() {
   updateQuota();
   if (remaining() <= 0) return lockPlayer();
   const m = media(ITEMS[player.item]);
-  const hasNext = player.idx < m.episodes.length - 1;
+  const hasNext = nextPlayable() >= 0;
   updateElapsed();
   if (!$('mini').hidden) $('miniProg').style.width = player.dur ? Math.min(100, player.t / player.dur * 100) + '%' : '0%';
   // 单曲循环：播放器自己从头再播，这里只把页面的计时归零，不弹“下一集”
@@ -2038,11 +2052,11 @@ function updateQuota() {
 /* 快播完时：在播放器上显示“5 秒后播放下一集”，可以取消 */
 function startCountdown() {
   const box = $('player'); if (!box || box.querySelector('.up-next')) return;
-  const m = media(ITEMS[player.item]), next = m.episodes[player.idx + 1];
+  const m = media(ITEMS[player.item]), idx = nextPlayable(), next = m.episodes[idx];
   let n = 5;
   const el = document.createElement('div');
   el.className = 'up-next';
-  el.innerHTML = `<div class="up-card"><span class="up-label">即将播放</span><b>第 ${player.idx + 2} 集 · ${esc(next.title)}</b>
+  el.innerHTML = `<div class="up-card"><span class="up-label">即将播放</span><b>第 ${idx + 1} 集 · ${esc(next.title)}</b>
     <div class="up-actions"><button class="btn btn-accent sm" type="button" data-next="1">立即播放</button><button class="btn btn-glass sm" type="button" data-cancel-next="1">取消</button></div>
     <span class="up-count" id="upCount">${n}</span></div>`;
   box.appendChild(el);
@@ -2700,7 +2714,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') goBack(); })
 /* 手机搜索：iOS 式浮层。点放大镜 → 搜索栏从顶部滑入、键盘立即弹出、内容淡入；结果只在浮层里刷新，不重绘整页 */
 function sovResults() {
   const q = $('sovq').value.trim().toLowerCase();
-  const items = q ? ITEMS.filter(i => (i.n + i.cn + i.why + i.o).toLowerCase().includes(q)) : [];
+  const items = q ? ITEMS.filter(i => i.search.includes((aliases[q] || q).toLowerCase())) : [];
   $('sovBody').innerHTML = q
     ? (items.length ? `<p class="sov-h">${items.length} 个结果</p><div class="grid">${items.map(tile).join('')}</div>`
       : `<div class="empty"><h3>没有找到</h3><p>试试 Peppa、佩奇、翻翻书。</p></div>`)

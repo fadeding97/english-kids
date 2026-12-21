@@ -123,7 +123,7 @@ function dailyMix(pos, week) {
   const dialogue = (...topics) => ({ n: 'Daily Routine English', t: pick(...topics) });
   const word = week.words[pos.d % week.words.length];
   const st = planStage();
-  const songs = week.generic ? [] : week.song.filter(x => media(x)?.episodes.some(e => e.title.includes(x.t)));
+  const songs = week.generic ? [] : week.song.filter(x => media(x)?.episodes.some(e => usable(e) && e.title.includes(x.t)));
   if (['动物叫声','吃饭时间'].includes(week.theme)) {
     const more = week.theme === '动物叫声' ? ['Animal Sounds Song', 'Old MacDonald Had A Farm', 'Mary Had A Little Lamb'] : ['Pat-a-Cake'];
     for (const t of more) songs.push({n:'Little Baby Bum', t});
@@ -154,55 +154,86 @@ function dailyMix(pos, week) {
 function seriesEp(it, dayN, match = -1) {
   const day = pstore.get('series-day', {});
   if (day.d !== todayIso()) { day.d = todayIso(); day.eps = {}; }
-  if (!media(it).episodes[day.eps[it.n]]) {
+  if (!usable(media(it).episodes[day.eps[it.n]])) {
     const m = media(it), p = progress[it.n];
     let ep = match >= 0 ? match : Math.floor((dayN - 1) / 2);
     if (p) {
       const e = m.episodes[p.ep], left = e && e.duration ? e.duration - p.t : 0;
       ep = left > 20 ? p.ep : match >= 0 && match !== p.ep ? match : p.ep + 1;      // 上次没看完就接着这集，看完了就下一集
     }
-    day.eps[it.n] = ep % m.episodes.length;  // 全部看完从头再来
+    ep %= m.episodes.length;
+    while (!usable(m.episodes[ep])) ep = (ep + 1) % m.episodes.length;
+    day.eps[it.n] = ep;
     pstore.set('series-day', day);
   }
   return day.eps[it.n];
 }
-// 用标题和本周词汇挑选主题分集。保留未听完的集，手工指定的分集优先。
-const themeCache = new Map();
-function themedEpisode(it, week, pos) {
-  const key = it.n + '/' + week.theme;
-  if (!themeCache.has(key)) {
-    const words = week.words.filter(w => w.length > 2).map(w => w.toLowerCase());
-    themeCache.set(key, media(it).episodes.flatMap((e,i) => {
-      const title = ' ' + e.title.toLowerCase().replace(/[^a-z]+/g,' ') + ' ';
-      return words.some(w => title.includes(' ' + w + ' ') || title.includes(' ' + w + 's ')) ? [i] : [];
-    }));
+// 手编课程优先。普通周跨系列选同主题，缺资源时保留任务类型与学习目标。
+const pools = new Map();
+function selectLesson(source, label, week, pos) {
+  const base = ITEMS.find(i => i.n === (source.n || source));
+  const theme = aliases[week.theme] || week.theme;
+  const named = source.t && media(base)?.episodes.findIndex(e => usable(e) && e.title.includes(source.t));
+  if (named >= 0 && source.t) {
+    if (!week.generic) return [base,named,true];
+    const eps = media(base).episodes;
+    const matches = eps.flatMap((e,i) => usable(e) && e.tags.topics.includes(theme) ? [i] : []);
+    const ep = matches[pos.d] ?? named;
+    return [base,ep,eps[ep].tags.topics.includes(theme)];
   }
-  const hits = themeCache.get(key);
-  return hits.length && (hits.length > 2 || pos.d < 2) ? hits[(Math.floor(pos.d/2) + week.round) % hits.length] : -1;
+  if (!week.generic && !source.t && media(base)) {
+    const ep = seriesEp(base,pos.dayN);
+    return [base,ep,media(base).episodes[ep].tags.topics.includes(theme)];
+  }
+  const st = months < 18 ? stageFor(months) : planStage();
+  const phonics = label === '自然拼读';
+  const fits = it => it.t === base.t && it.s.includes(st) && !it.warn && it.lv <= base.lv
+    && (!phonics || ['Alphablocks','LeapFrog Letter Factory','WordWorld','Super Why!'].includes(it.n));
+  const key = [st,base.t,base.lv,theme,phonics].join('/');
+  if (!pools.has(key)) {
+    const hits = [];
+    for (const it of ITEMS) {
+      if (!fits(it)) continue;
+      media(it)?.episodes.forEach((e,i) => {
+        if (usable(e) && e.duration <= 600 && e.tags.topics.includes(theme)) hits.push([it,i]);
+      });
+    }
+    pools.set(key,hits);
+  }
+  const hits = pools.get(key);
+  const hit = hits.length > 2 || pos.d < hits.length ? hits[(pos.d + week.round) % hits.length] : null;
+  const it = hit?.[0] || (media(base) && base) || ITEMS.find(i => fits(i) && media(i));
+  if (!it) return [];
+  const ep = seriesEp(it,pos.dayN,hit?.[1]);
+  return [it,ep,media(it).episodes[ep].tags.topics.includes(theme)];
 }
 function todayTasks() {
   const pos = planPos();
   const locked = weekLocked(pos.w);
   const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
+  const word = week.words[pos.d % week.words.length];
   const tasks = dailyMix(pos, week).map(([source, label, min, tip, name], k) => {
     if (source === 'find') {
       const key = JSON.stringify([planStage(), label, name]);
       return { k, key, t: 'game', label, min, tip, name, reason: week.theme };
     }
-    const it = ITEMS.find(i => i.n === (source.n || source));
+    const [it, ep, aligned] = selectLesson(source, label, week, pos);
+    if (!it) return {k, key:JSON.stringify([planStage(),label,'cards']), t:'game', label, min, name:'本周词卡练习', reason:'原资源不可用'};
     const eps = media(it).episodes;
-    const match = source.t ? eps.findIndex(e => e.title.includes(source.t)) : themedEpisode(it, week, pos);
-    const ep = source.t && match >= 0 ? match : seriesEp(it, pos.dayN, match);
+    if (it.n !== (source.n || source)) tip = ['跟着节奏拍手。','挑一个画面，和孩子轮流描述。','一起听一小段，挑一句喜欢的话轮流模仿。'][k];
+    if (label === '自然拼读') tip = '先听字母音，再找一找今天这个词的首字母。';
+    tip += [`听完拍手念两遍“${word}”。`, `用图片或动作给孩子演示“${word}”。`,
+      months < 36 ? `再说 “${word}”，等孩子用动作回应。` : `轮流用 “${word}” 说一句话。`][k];
     name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
     const bare = !/[A-Za-z一-龥]/.test(name) || /^S\d+\s*E\d+/i.test(name) || name.toLowerCase() === it.n.toLowerCase();
     if (bare) name = it.cn;   // 集名只有编号时，就显示系列名
     const key = JSON.stringify([planStage(), it.n, eps[ep].bvid, eps[ep].page || 1]);
     const prev = progress[it.n];
     const resume = prev?.ep === ep && prev.t > 15 && prev.t < eps[ep].duration - 20;
-    const reason = resume ? '继续上次 ' + fmtDur(prev.t) : match === ep || (!week.generic && it.t === 'book') ? week.theme : '拓展';
+    const reason = resume ? '继续上次 ' + fmtDur(prev.t) : aligned ? week.theme : '拓展练习';
     return { k, key, t: it.t, label, min, it, ep, name, reason, source: JSON.stringify(source), from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
   });
-  return Object.assign({}, pos, { week, locked, tasks });
+  return Object.assign({}, pos, { week, word, locked, tasks });
 }
 
 /* ---------- 打卡 ---------- */
@@ -257,7 +288,7 @@ function chick(pose = 'hi') {
 }
 const STK = ['#F2675A', '#4FC3B5', '#4C8DF0', '#9B6FE8', '#F59E2B'];
 const stickers = () => pstore.get('stickers', {});
-// 3 件事都做完 → 发今天的贴纸：上面写本周单词里的一个（这周在生活里多说的词）
+// 3 件事都做完 → 发今天的贴纸：上面写本周单词里的一个（今天练习的词）
 function awardSticker() {
   const s = stickers(), k = todayIso();
   if (!s[k]) {
@@ -379,7 +410,7 @@ function taskPanel(it) {
   return `<section class="tk">
       <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(taskTitle(x)) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
       ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
-      ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>这周在生活里多说的词</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
+      ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>今天练习 · ${esc(T.word)}</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
       ${ok ? '' : `<button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${next ? '完成，下一项 · ' + next.label : '完成，今天打卡'}</button>`}
       <div class="task-tools"><span>建议 ${x.min} 分钟${media(it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(it).episodes[x.ep].duration) : ''}</span>
       </div>
@@ -400,11 +431,11 @@ function finishTask(k, date) {
   openTask(next, false);
 }
 function openTask(k, push = true) {
-  const x = todayTasks().tasks[k];
+  const T = todayTasks(), x = T.tasks[k];
   if (!x) return;
   const game = x.t === 'game';
   if (!x.it && player.item != null) stopPlayer();
-  if (game) { newFind(); say(askText(G.order[0])); }
+  if (game) { newFind(T.word); say(askText(G.order[0])); }
   go({ mode: game ? 'game' : 'detail', value: game ? 'find' : x.it?.id,
     task: k, taskKey: x.key, date: todayIso(), ep: x.ep }, { push, dir: 'fwd' });
 }

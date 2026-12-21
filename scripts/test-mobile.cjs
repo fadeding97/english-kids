@@ -541,6 +541,32 @@ test('小屏任务卡与全站标题字体一致', async p=>{
   }
 });
 
+test('主题选集、学习标签与已下架整套替代', async p => {
+  const result = await p.evaluate(() => {
+    const {tasks:[a,b,c],word} = todayTasks();
+    for (const e of media(b.it).episodes) missing.add(e.bvid + ':' + e.page);
+    pools.clear();
+    const after = todayTasks().tasks;
+    return [after[0].key===a.key,after[1].it.n!==b.it.n,after[1].t,after[2].key===c.key,
+      [a,b,c].every(x=>x.tip.includes(word)),ITEMS.every(i=>i.tags.goal && i.tags.scene && i.search.includes(i.lv.toLowerCase()))];
+  });
+  assert.deepEqual(result,[true,true,'book',true,true,true]);
+  await enter(p);
+  assert.match(await p.innerText('#lessonTags'),/问候/);
+});
+
+test('跳过已下架分集，保留原始集号', async p => {
+  await p.evaluate(()=>{
+    const e = MEDIA_['Mother Goose Club'].episodes[1];
+    missing.add(e.bvid+':'+e.page);
+  });
+  await enterSeries(p);
+  assert.ok(await p.isDisabled('[data-ep="1"]'));
+  await p.tap('#nextBtn');
+  await p.waitForFunction(()=>player.idx===2);
+  assert.match(await p.innerText('#nowTitle'),/第 3 集/);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
