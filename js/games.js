@@ -14,7 +14,7 @@ const WORD_PIC = {
   one: ['1️⃣', '', 0], two: ['2️⃣', '', 0], three: ['3️⃣', '', 0], more: ['➕', '', 0], shoes: ['👟', '', 1],
   car: ['🚗', 'beep beep!', 1], bus: ['🚌', '', 1], go: ['🏃', '', 0], stop: ['🛑', '', 0], tree: ['🌳', '', 1], sun: ['☀️', '', 1],
 };
-const GAME_FALLBACK = practiceWeeks[0][1];
+const GAME_FALLBACK = practiceWeeks[0][1].split(' ');
 // 卡通图：Twemoji（CC-BY 4.0）文件放在 img/tw/，用 scripts/get-twemoji.mjs 下载；所有手机画风一致
 const twCode = e => { const cps = [...e].map(c => c.codePointAt(0).toString(16)); return (cps.includes('200d') ? cps : cps.filter(c => c !== 'fe0f')).join('-'); };
 // 人物类单词（妈妈、爸爸、宝宝、你好、再见、晚安）用原创的「啾啾一家」（js/chick-family.js），其余用 Twemoji
@@ -24,11 +24,13 @@ const GPAL = [['#FFE1E6', '#F27A93'], ['#FFF1C2', '#E0A100'], ['#D9F1FF', '#3FA7
 const gpal = w => GPAL[Object.keys(WORD_PIC).indexOf(w) % GPAL.length];
 // 这周能玩的词：本周单词里有图的；不够 3 个就用动物
 function gameWords(T = todayTasks()) {
-  const ws = ((T && T.week.words) || []).filter(w => WORD_PIC[w]);
+  const other = T.tasks.find(x => x.t === 'game')?.other;
+  const week = other || T.week;
+  const ws = week.words.filter(w => WORD_PIC[w]);
   // 本周的录音提前下载好（只下载一次），点卡片时马上出声
   const list = ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK;
   setTimeout(() => preloadVoices(gameLines(list)), 400);
-  return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${T.week.theme}` : '小动物', words: list };
+  return { theme: ws.length >= 3 ? (other ? other.theme : `第 ${T.weekN} 周 · ${week.theme}`) : '小动物', words: list };
 }
 
 /* 啾啾的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。

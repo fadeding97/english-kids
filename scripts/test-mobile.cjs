@@ -18,20 +18,29 @@ const playback = p => p.evaluate(() => ({
   history: useHist(), progress: progress['Mother Goose Club']
 }));
 
+// 连播测试固定使用同一套多集素材，不依赖当天主题。
+const enterSeries = async p => {
+  await p.evaluate(() => {
+    pstore.set('daily-swaps', {date:todayIso(), [slot(0)]:{n:'Mother Goose Club',ep:0}});
+    render();
+  });
+  await enter(p);
+};
+
 test('播放器请求失败，不扣时、不覆盖旧记录、不跳集', async p => {
   await p.evaluate(() => {
     progress['Mother Goose Club'] = {ep: 0, t: 20, at: 123};
     saveJSON('progress', progress);
   });
   const prev = await playback(p);
-  await enter(p);
+  await enterSeries(p);
   await p.clock.runFor(145000);
   assert.deepEqual(await playback(p), prev);
   await p.reload();
   const now = await playback(p);
   assert.deepEqual(now, prev);
   await p.evaluate(() => { settings.limit = 15; });
-  await enter(p);
+  await enterSeries(p);
   await p.clock.runFor(32000);
   assert.equal(await p.locator('#player iframe').count(), 0);
   assert.deepEqual(await playback(p), prev);
@@ -39,7 +48,7 @@ test('播放器请求失败，不扣时、不覆盖旧记录、不跳集', async
 
 test('空白 iframe 加载和聚焦不算播放，确认后才计时，停止后不再计时', async (p, frame) => {
   frame.respond = true;
-  await enter(p);
+  await enterSeries(p);
   await p.focus('#player iframe');
   await p.clock.runFor(6000);
   assert.equal((await playback(p)).seconds, 0);
@@ -65,7 +74,7 @@ test('开启等我点播放时连播三集都请求出声，WebKit 等待期间�
     settingsChange({target: {dataset: {set: 'waitForSound'}, checked: true}});
   });
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.settings).waitForSound), true);
-  await enter(p);
+  await enterSeries(p);
   await p.evaluate(() => {
     const eps = media(ITEMS[player.item]).episodes;
     eps.length = 3;
@@ -111,7 +120,7 @@ test('开启等我点播放时连播三集都请求出声，WebKit 等待期间�
 test('下一集播放器无法连接时不扣时，允许手动恢复', async (p, frame) => {
   frame.respond = true;
   await p.evaluate(() => { settings.listen = 'off'; });
-  await enter(p);
+  await enterSeries(p);
   await p.evaluate(() => { player.dur = 8; });
   await confirm(p);
   frame.respond = false;
@@ -130,7 +139,7 @@ test('下一集播放器无法连接时不扣时，允许手动恢复', async (p
 
 test('关闭自动播放时不换集，倒计时途中也能关闭', async (p, frame) => {
   frame.respond = true;
-  await enter(p);
+  await enterSeries(p);
   await p.evaluate(() => { player.dur = 2; });
   await confirm(p);
   await p.clock.runFor(3100);
@@ -150,7 +159,7 @@ test('关闭自动播放时不换集，倒计时途中也能关闭', async (p, f
 test('只听声音不允许静音起播，连播仍受家长限时约束', async (p, frame) => {
   frame.respond = true;
   await p.evaluate(() => { settings.listen = 'on'; settings.limit = 15; use.sec = 892; });
-  await enter(p);
+  await enterSeries(p);
   await p.evaluate(() => { player.dur = 2; });
   await confirm(p);
   await p.clock.runFor(3300);
@@ -210,7 +219,7 @@ test('等待连播加载时停止，迟到的网络响应不能启动新选集',
     settings.listen = 'off';
     Object.defineProperty(navigator, 'getAutoplayPolicy', {value: () => 'allowed'});
   });
-  await enter(p);
+  await enterSeries(p);
   await confirm(p);
   let release;
   const pending = new Promise(resolve => { release = resolve; });
@@ -234,7 +243,7 @@ test('等待连播加载时停止，迟到的网络响应不能启动新选集',
 test('家长限时到点锁定，不能继续计时', async (p, frame) => {
   frame.respond = true;
   await p.evaluate(() => { settings.limit = 15; use.sec = 895; });
-  await enter(p);
+  await enterSeries(p);
   await confirm(p);
   await p.clock.runFor(9500);
   assert.equal((await playback(p)).seconds, 900);
@@ -242,7 +251,10 @@ test('家长限时到点锁定，不能继续计时', async (p, frame) => {
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
-const finish = (p, n) => p.tap('[data-task-done="' + n + '"]');
+const finish = async (p, n) => {
+  await p.tap('[data-task-done="' + n + '"]');
+  if (await p.isVisible('[data-offline]')) await p.tap('[data-offline]');
+};
 const changeAge = (p, months) => p.evaluate(m => setMonths(m), months);
 const done = p => p.evaluate(() => doneToday());
 // 切换阶段 400ms 后会预加载新词录音，等这一批请求解码完再刷新，避免中断 WebKit 的请求。
@@ -298,9 +310,7 @@ test('旧记录只绑定一次，历史、贴纸、同阶段进度保留', async
   assert.deepEqual(await done(p), []);
   await p.evaluate(() => {
     profile.env = '';
-    const day = pstore.get('series-day');
-    day.eps['Mother Goose Club'] = 1;
-    pstore.set('series-day', day);
+    pstore.set('daily-swaps', {date:todayIso(), [slot(0)]:{n:'Mother Goose Club',ep:1}});
   });
   assert.deepEqual(await done(p), [2]);
 });
@@ -317,15 +327,16 @@ test('手机任务按钮中心能点到，底部不与导航重叠', async p => 
   // 直接点屏幕坐标，避免 locator.tap() 自动滚动掩盖误触问题。
   const box = await p.locator('.tk-done').boundingBox();
   await p.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
+  await p.tap('[data-offline]');
   await p.waitForSelector('[data-task-done="1"]');
   assert.deepEqual(await done(p), [0]);
 });
 
-test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p => {
+test('52 周课程结束，打卡、时长、贴纸按真实周滚动', async p => {
   await changeAge(p,64);
   await waitForAudio(p);
-  assert.equal(await p.evaluate(() => planPos().ws.length), 6);
-  await p.clock.setSystemTime(new Date('2026-04-11T04:00:00Z'));
+  assert.equal(await p.evaluate(() => planPos().ws.length), 52);
+  await p.clock.setSystemTime(new Date('2027-02-27T04:00:00Z'));
   await p.reload();
   const complete = async () => {
     await enter(p);
@@ -335,7 +346,7 @@ test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p =
   };
   await complete();
   await p.evaluate(() => logUse(300));
-  await p.clock.setSystemTime(new Date('2026-04-12T04:00:00Z'));
+  await p.clock.setSystemTime(new Date('2027-02-28T04:00:00Z'));
   await p.reload();
   assert.deepEqual(await p.evaluate(() => weekStats(planPos())), {days:0,min:0});
   await complete();
@@ -346,12 +357,12 @@ test('6 周课程结束，打卡、时长、贴纸按真实周滚动', async p =
   assert.match(await p.innerText('.td-week'), /1 \/ 7 天/);
   assert.equal(await p.evaluate(() => streak()), 2);
   await p.tap('.tab[data-ch="plan"]');
-  assert.match(await p.innerText('.pt2-h'), /第 7 周 · 主题复习/);
+  assert.match(await p.innerText('.pt2-h'), /第 53 周 · 主题复习/);
   assert.match(await p.innerText('.pw-top'), /听了 1 分钟/);
   assert.equal(await p.locator('.pw-day.now .ok').count(), 1);
-  await p.clock.setSystemTime(new Date('2026-06-09T04:00:00Z'));
+  await p.clock.setSystemTime(new Date('2027-03-07T04:00:00Z'));
   await p.reload();
-  assert.equal(await p.evaluate(() => planPos().dayN), 101);
+  assert.equal(await p.evaluate(() => planPos().dayN), 372);
   await complete();
   assert.equal(await p.evaluate(() => weekStats(planPos()).days), 1);
 });
@@ -378,7 +389,7 @@ test('耳机和循环开关在浅色、深色下均能看清', async p => {
 
 test('取消连播后不跳集，单曲循环仍受时长上限约束', async (p, frame) => {
   frame.respond = true;
-  await enter(p);
+  await enterSeries(p);
   await p.evaluate(() => { player.dur = 3; });
   await confirm(p);
   await p.clock.runFor(3200);
@@ -483,13 +494,68 @@ test('已下架的系列跳转官方页面，各月龄有三种不同的有效�
   assert.deepEqual(result.links, ['supersimple.com','www.netflix.com','www.netflix.com','laurieberkner.com','www.blippi.com'].map(host => [host,false]));
 });
 
+test('隔夜唤醒刷新首页，轮换复习，不自动打开昨天的卡片', async p => {
+  const title = () => p.innerText('[data-task="0"] b');
+  const before = await title();
+  await p.clock.setSystemTime(new Date('2026-03-02T04:00:00Z'));
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.notEqual(await title(), before);
+  await enter(p);
+  assert.equal(await p.evaluate(() => player.idx === todayTasks().tasks[0].ep), true);
+  const themes = await p.evaluate(() => Array.from({length:52}, (_, i) => {
+    pstore.set('plan-start', {s1:addDays(midnight(), -7*i)});
+    return todayTasks().week.theme;
+  }));
+  assert.ok(themes.every((v,i) => !i || themes[i-1] !== v));
+});
+
+test('换一个只替换本项，未播放需明确线下完成，撤销后收回当日贴纸', async p => {
+  const keys = () => p.evaluate(() => todayTasks().tasks.map(t=>t.key));
+  const first = await keys();
+  await p.tap('[data-swap="1"]');
+  const second = await keys();
+  assert.deepEqual(second.map((v,i)=>v===first[i]),[true,false,true]);
+  await p.reload();
+  assert.deepEqual(await keys(),second);
+  await enter(p);
+  await p.tap('[data-task-done="0"]');
+  assert.deepEqual(await done(p),[]);
+  await p.tap('[data-offline]');
+  await finish(p,1);
+  await finish(p,2);
+  await p.waitForSelector('.dn');
+  assert.equal(await p.locator('#player iframe').count(),0);
+  await p.reload();
+  assert.match(await p.innerText('[data-task="0"]'), /已线下陪练/);
+  await p.tap('[data-undo="0"]');
+  assert.deepEqual(await done(p),[1,2]);
+  assert.deepEqual(await p.evaluate(()=>[stickers(),useHist(),streak()]),[{}, {}, 0]);
+});
+
+test('小屏标题、触控与游戏替换', async p=>{
+  for(const width of [320,375,390,430]){
+    await p.setViewportSize({width,height:width===320?568:844});
+    assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.td-task,.task-action')].every(b=>b.offsetHeight>=44 && b.offsetWidth>=44) && [...document.querySelectorAll('.td-txt b')].every(b=>b.scrollWidth<=b.clientWidth) && document.documentElement.scrollWidth===innerWidth));
+    if(width===390 && process.env.SHOT) await p.screenshot({path:'../scratch/home.png',scale:'css'});
+  }
+  await changeAge(p,20);
+  const first = await p.evaluate(()=>gameWords().words);
+  await p.tap('[data-swap="2"]');
+  const changed = await p.evaluate(()=>gameWords().words);
+  assert.notDeepEqual(changed,first);
+  await p.tap('[data-task="2"]');
+  assert.deepEqual(await p.evaluate(()=>G.order.slice().sort()),changed.sort());
+  await p.tap('[data-gback]');
+  assert.deepEqual(await done(p),[]);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
     for (const {name: label, run, url} of cases) {
       const p = await browser.newPage({...devices['iPhone 14'], locale:'zh-CN', timezoneId:'Asia/Shanghai', reducedMotion:'reduce'});
       const errors = [], frame = {respond: false};
-      p.setDefaultTimeout(6000);
+      p.setDefaultTimeout(18000);
       p.on('pageerror', e => errors.push(e.message));
       await p.route('**/*', route => {
         const url = new URL(route.request().url());

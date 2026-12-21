@@ -1194,6 +1194,27 @@ body.kid .back { font-size: 18px; font-weight: 600; }
 .mini-seg button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 13px; }
 .mini-seg button[aria-checked="true"] { background: var(--bg); font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
 a.cell2 { text-decoration: none; }
+/* 每一项有独立的操作区，避免把换资源误点成播放。 */
+.task-row { display: flex; align-items: center; gap: 5px }
+.task-row .td-task { flex: 1; min-width: 0; gap: 9px }
+.task-row .td-thumb .art { width:100%; height:100% }
+.task-row .art:not(:has(.u-thumb)) .u-ic { inset:22%; width:56%; height:56% }
+.task-row .td-txt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25 }
+.task-row .td-txt small { color:var(--label-2); white-space: normal; line-height: 1.35 }
+.task-action, .task-tools button, .offline button { min-height: 44px; min-width: 48px; color: var(--accent); font-weight: 700; font-size: 14px }
+.task-row .task-action { font-size:13px; border-radius:14px; background:var(--card); color:var(--label) }
+.task-row .task-action:active { background:var(--sep) }
+.task-tools { display:flex; justify-content: space-between; align-items: center; font-size:14px; color:var(--label-2) }
+.offline:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:8px; grid-row:3; padding:12px; border-radius:14px; background:var(--bg); line-height:1.45 }
+.offline span { grid-column:1/-1 }
+.offline button { background:var(--card); border-radius:12px }
+@media(max-width:420px) {
+  .task-row .td-task { padding:10px 8px }
+  .task-row .td-state { width:27px; height:27px }
+  .task-row .td-thumb { width:42px; height:42px }
+  .td-card.fun .td-sub { display:block }
+}
+@media(max-width:359px) { .task-row .td-thumb { display:none } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1271,9 +1292,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=plan2"></script>
+<script src="js/plan-app.js?v=phase2a"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=plan1"></script>
+<script src="js/games.js?v=phase2a"></script>
 <script>
 
 const LINKS = {
@@ -1932,7 +1953,7 @@ async function prepareContinuation(frame) {
     if (!frame.isConnected || !player.continuing || !settings.autoNext || settings.loop || !navigator.onLine || needsSoundTap()) return;
     confirmPlayback();
   } catch {
-    // 无法连接时仍可手动重试或在听到声音后确认。
+    if (frame.isConnected && !player.confirmed) toast('暂时无法确认接播，请重试或换一个');
   } finally {
     clearTimeout(timeout);
   }
@@ -1969,7 +1990,9 @@ function onTick() {
     resumeOnPlayerTap();
     if (player.confirmed || player.locked) return;
     // 有时限时不能让未确认的 iframe 长时间播放。关闭预览，不扣时也不清除原进度。
-    if (settings.limit && ++player.waiting >= Math.min(30, remaining())) {
+    player.waiting++;
+    if (player.waiting === 10) updateElapsed();
+    if (settings.limit && player.waiting >= Math.min(30, remaining())) {
       stopPlayer();
       toast('未确认播放，已停止。点播放可重试');
     }
@@ -2007,11 +2030,12 @@ function updateElapsed() {
   const elapsed = $('elapsed');
   if (!player.confirmed) {
     if (settings.limit) elapsed.textContent = '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认';
+    else if (player.waiting >= 10) elapsed.textContent = '未播放？请重试或换一个';
     else if (player.startMode === 'muted') elapsed.textContent = '正在接播，点播放器喇叭开声音';
     else if (player.continuing && needsSoundTap()) elapsed.textContent = player.listen ? '点封面中央播放' : '等待有声播放';
     else elapsed.textContent = canAutoNext() ? '听到声音后点一次，按片长切换' : '听到声音后请确认';
-  } else if (player.startMode === 'muted' && player.t < 10) {
-    elapsed.textContent = '点画面右下角的喇叭开声音';
+  } else if (player.startMode === 'muted') {
+    elapsed.textContent = fmtDur(player.t) + ' · 无声请点画面喇叭';
   } else {
     elapsed.textContent = (canAutoNext() ? '连播中 ' : '已计时 ') + fmtDur(player.t) + (player.dur ? ' / ' + fmtDur(player.dur) : '');
   }
@@ -2377,6 +2401,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => { if (e.target.closest('.me')) settingsChange(e); });
 
 function render() {
+  if (['home', 'plan'].includes(view.mode)) view.date = todayIso();
   if ($('player').classList.contains('pseudo-fs') && !isHere()) { $('player').classList.remove('pseudo-fs'); }
   document.body.classList.toggle('fs-lock', $('player').classList.contains('pseudo-fs'));
   document.body.classList.toggle('kid', !!settings.kid);
@@ -2414,7 +2439,7 @@ function render() {
   // 儿童模式：进详情直接开始播放
   if ((settings.kid || view.task != null) && view.mode === 'detail' && media(ITEMS[view.value]) && (player.item !== view.value || (view.ep != null && player.idx !== view.ep))) {
     const vid = view.value, vep = view.ep != null ? view.ep : null;
-    setTimeout(() => { if (view.mode === 'detail' && view.value === vid) playItem(vid, vep, { instant: true }); }, 0);
+    setTimeout(() => { if (view.mode === 'detail' && view.value === vid) playItem(vid, vep, { instant: true, resume: true }); }, 0);
   }
 }
 /* ---------- transitions ----------
