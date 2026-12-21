@@ -2,6 +2,90 @@ const grants = {
   "406e3b3ec4cf30e2": {
     "digest": "2f5a42cb4dfc1b5b707151afc67171b52ec54b88bcef1197a5a917785d9eb9da",
     "preview": true
+  },
+  "owner": {
+    "digest": "2c6a82549dfe26a066846cc0be767e53aa63df8269dc7b589b7aca548f2b3f9c",
+    "preview": true
+  },
+  "P01": {
+    "digest": "040eb03aa6b0a84dbbc0c4eea2ef2f4b42fed60cdbc8542740ef5b14a83bba76",
+    "preview": true
+  },
+  "P02": {
+    "digest": "869e03cdced368db8715ec535f0f2d0b7c9cf37dbf4eae2a10e40bce9911a2bd",
+    "preview": true
+  },
+  "P03": {
+    "digest": "0de45747f5be01261bfb8e97505ce01d7f8d6b86e59e55edb4b7471c5013df2f",
+    "preview": true
+  },
+  "P04": {
+    "digest": "f98c6eba05bfe9ee46eb1e3a3b83ec3b44a55ee06525b8ccf436168b427c982e",
+    "preview": true
+  },
+  "P05": {
+    "digest": "04e378df01ed589ff571ff895aacbb3f1e62354ba7a9839df3f463268361f0c5",
+    "preview": true
+  },
+  "P06": {
+    "digest": "d69ccb6570380267f86fce407994f403f7a7664daeb4da5b6c418841e56f0e3b",
+    "preview": true
+  },
+  "P07": {
+    "digest": "494ac329176733e718fa1b18032919aaa0a44ab5c559b4e7da7c32903982f3ca",
+    "preview": true
+  },
+  "P08": {
+    "digest": "ec020661248c4f5c4c4aff8466d7ee53c6a9c9670f91eb4d499d24fb306ff7c4",
+    "preview": true
+  },
+  "P09": {
+    "digest": "9d3fde10a24b3134b78dce6c5db30eb27622ce5733e1a4848e7834c79d7ba8df",
+    "preview": true
+  },
+  "P10": {
+    "digest": "b4b12d1e177c245f87741f3f14a37298961db106c0073663e71eb0ec233ad353",
+    "preview": true
+  },
+  "P11": {
+    "digest": "fed9e565faa56506ef3d75dda1373716b315ec8c132e946bfb9938774bd74c6f",
+    "preview": true
+  },
+  "P12": {
+    "digest": "42752703a99ea7d62b49750d76b6e85646f41e5d4c97992e25d639e15b3f9a16",
+    "preview": true
+  },
+  "P13": {
+    "digest": "cc97f8c8146f3f55ad2668347890badbe4956c58c24c704c7d50c4813ff94e83",
+    "preview": true
+  },
+  "P14": {
+    "digest": "0c5667319774b785374213bbfa668788f24c493bd3d27a8ec76992431597d6e1",
+    "preview": true
+  },
+  "P15": {
+    "digest": "ee634ad92d263ea89f942cdc91e5f980fc11857e90d6b42cdd598cc7f0722f8f",
+    "preview": true
+  },
+  "P16": {
+    "digest": "f6843ce9b4348214af46a9cae1ffccc62412f9e12f14eaf912d85077b70d55a1",
+    "preview": true
+  },
+  "P17": {
+    "digest": "fd9cf41b1cdd2cd4c0fbcf9a61a307173f7c635fb3dc46edbb2d364b3207051e",
+    "preview": true
+  },
+  "P18": {
+    "digest": "c4e6db390a18a65cafa861992038f5cc0b3d058a6610463a37b222f1dc26c718",
+    "preview": true
+  },
+  "P19": {
+    "digest": "55da73fdecd386830770d94701b57c4f461dd8f137c46ccba7d4a3c4307c39c1",
+    "preview": true
+  },
+  "P20": {
+    "digest": "86fcabbec439e04ca4e5493817186833a20a2539cbdbddb5b6d4d3e8fa0bbdae",
+    "preview": true
   }
 };
 
@@ -12,32 +96,44 @@ async function hash(text) {
 
 const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' };
 const cookie = '__Host-jiujiu';
-function redirect(location, token) {
+function redirect(location, token, seconds=2592000) {
   return new Response(null,{status:303,headers:{...headers, Location:location,
-    'Set-Cookie':cookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token ? 2592000 : 0)}});
+    'Set-Cookie':cookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token ? seconds : 0)}});
 }
 
 export default { async fetch(request, env) {
   const url = new URL(request.url);
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
+  const admin = url.pathname === '/admin';
+  const ownerHost = url.hostname === 'fix-mobile-bugs.jiujiu-english.pages.dev';
+  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-jiujiu=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const owner = async value => ownerHost && !!grants.owner && grants.owner.digest === await hash(value);
   const allowed = async token => {
     const digest = await hash(token);
-    return Object.values(grants).some(g => g.preview === preview && g.digest === digest);
+    return Object.entries(grants).some(([id,g]) => (id !== 'owner' || ownerHost) && g.preview === preview && g.digest === digest);
   };
   if (request.method === 'POST') {
     if (request.headers.get('Origin') !== url.origin) return new Response(null,{status:403,headers});
     if (url.pathname === '/logout') return redirect('/','');
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
         Number(request.headers.get('content-length')) > 512) return new Response(null,{status:400,headers});
-    const code = new URLSearchParams(await request.text()).get('code')?.replace(/[-\s]/g,'').toUpperCase();
-    if (/^[A-Z2-9]{25}$/.test(code || '')) {
+    const form = new URLSearchParams(await request.text());
+    if (admin) {
+      const id = form.get('id');
+      if (id && token && await owner(token)) return panel(token,id);
+      const key = await hash(form.get('password') || '');
+      if (form.get('username') === 'admin' && await owner(key)) return redirect('/admin',key,3600);
+      return login(true,true);
+    }
+    const code = form.get('code')?.replace(/[-\s]/g,'').toUpperCase();
+    if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(code || '')) {
       const token = await hash(code);
       if (await allowed(token)) return redirect(url.href,token);
     }
     return login(true);
   }
   if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers});
-  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-jiujiu=([a-f0-9]{64})(?:;|$)/)?.[1];
+  if (admin) return token && await owner(token) ? panel(token) : login(false,true);
   if (!token || !await allowed(token)) {
     if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return login(false);
     return new Response(null,{status:401,headers});
@@ -49,7 +145,35 @@ export default { async fetch(request, env) {
   return result;
 }};
 
-function login(error) {
+async function panel(token,id) {
+  const ids = Object.keys(grants).filter(x => /^P[0-9]{2}$/.test(x));
+  let result = '';
+  if (ids.includes(id)) {
+    const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const bytes = await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(id));
+    const code = Array.from(new Uint8Array(bytes).slice(0,16),b => b.toString(16).padStart(2,'0')).join('').toUpperCase();
+    result = `<label>家庭码 ${id} · 长按全选复制<input readonly value="${code.match(/.{4}/g).join('-')}"></label>`;
+  }
+  return page(`<h1>家庭码管理</h1><a href="/">进入啾啾英语</a>
+    <p>仅供验收站使用。每个编号对应固定的码，发放后请记下编号。</p>
+    <form method="post"><label>选择编号<select name="id">${ids.map(x=>`<option ${x===id?'selected':''}>${x}</option>`).join('')}</select></label>
+    <button>查看家庭码</button></form>${result}
+    <form method="post" action="/logout"><button>退出管理员</button></form>`);
+}
+
+function login(error,admin=false) {
+  if (admin) return page(`<h1>🐥 管理员登录</h1><form method="post">
+    <label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+    ${error?'<p role="alert">账号或密码错误</p>':''}
+    <button>登录管理后台</button></form><small>登录保留一小时。请勿将管理员密码发给家庭用户。</small>`,error);
+  return page(`<h1>🐥 啾啾英语</h1><form method="post">
+<label for="code">家庭授权码</label><input type="password" id="code" name="code" placeholder="输入或粘贴授权码" autocomplete="current-password" maxlength="80" required>
+${error?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
+<button>登录并开始练习</button></form><small>此浏览器记住登录 30 天。授权码由管理员提供，学习记录保存在本机。</small>`,error);
+}
+
+function page(body,error=false) {
   return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>登录 · 啾啾英语</title>
@@ -57,13 +181,10 @@ function login(error) {
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:linear-gradient(#c7ebff,#fff8ec 55%);color:#39291c;font:16px/1.6 system-ui}
 main{width:min(100%,380px);background:white;padding:28px 22px;border-radius:28px;box-shadow:0 6px #52351012}
 h1{margin:0 0 22px;font-size:26px;text-align:center}label{font-weight:700}
-input,button{width:100%;font:inherit;border-radius:14px;padding:12px;margin-top:10px}
-input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
+input,button,select{width:100%;font:inherit;border-radius:14px;padding:12px;margin-top:10px}
+input[readonly]{font:13px monospace;padding:10px 3px;user-select:all}input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
 small{display:block;margin-top:14px;color:#706458}p{color:#b81932;margin:8px 0}
-</style><main><h1>🐥 啾啾英语</h1><form method="post">
-<label for="code">家庭授权码</label><input type="password" id="code" name="code" placeholder="输入或粘贴授权码" autocomplete="current-password" maxlength="80" required>
-${error?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
-<button>登录并开始练习</button></form><small>此浏览器记住登录 30 天。授权码由管理员提供，学习记录保存在本机。</small></main></html>`,
+</style><main>${body}</main></html>`,
     {status:error?401:200,headers:{...headers,'Content-Type':'text/html; charset=utf-8',
       'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }

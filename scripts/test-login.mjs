@@ -11,6 +11,8 @@ try {
   mkdirSync(join(root,'scripts'));
   for (const path of ['scripts/access.mjs','_worker.js']) copyFileSync(path,join(root,path));
   const admin = (...args) => execFileSync(process.execPath,['scripts/access.mjs',...args],{cwd:root,encoding:'utf8'}).trim().split(' ');
+  admin('revoke','owner');
+  const [password] = admin('owner','preview');
   const [id,code] = admin('issue','preview'), [,prod] = admin('issue');
   assert.notEqual(code,prod);
   assert.ok(!readFileSync(join(root,'_worker.js'),'utf8').includes(code));
@@ -18,7 +20,7 @@ try {
   const test = 'https://fix-mobile-bugs.jiujiu-english.pages.dev', live = 'https://jiujiu-english.pages.dev';
   function call(path, {value,cookie='',host=test,origin=host}={}) {
     const request = new Request(host+path, {headers:{cookie,origin},method:value?'POST':'GET',
-      body:value ? new URLSearchParams({code:value}) : undefined});
+      body:value ? new URLSearchParams(typeof value === 'string' ? {code:value} : value) : undefined});
     return worker.fetch(request,{ASSETS:{fetch:()=>new Response('protected')}});
   }
   assert.match(await (await call('/')).text(),/家庭授权码/);
@@ -37,6 +39,14 @@ try {
   assert.equal(await (await call('/data/plan.js',{cookie})).text(),'protected');
   assert.equal((await call('/session',{cookie})).status,204);
   assert.match((await call('/logout',{cookie,value:'logout'})).headers.get('Set-Cookie'),/Max-Age=0/);
+  const account = {username:'admin',password};
+  assert.equal((await call('/admin',{value:account,host:live})).status,401);
+  assert.equal((await call('/admin',{value:{id:'P01'},cookie})).status,401);
+  const ownerLogin = await call('/admin',{value:account});
+  const ownerCookie = ownerLogin.headers.get('Set-Cookie').split(';')[0];
+  const panel = await call('/admin',{cookie:ownerCookie,value:{id:'P01'}});
+  const family = (await panel.text()).match(/readonly value="([^"]+)"/)[1];
+  assert.equal((await call('/',{value:family})).status,303);
   admin('revoke',id);
   // 重新载入部署后的清单。
   worker = (await import(pathToFileURL(join(root,'_worker.js'))+'?revoked')).default;
