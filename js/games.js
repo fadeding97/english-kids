@@ -24,13 +24,12 @@ const GPAL = [['#FFE1E6', '#F27A93'], ['#FFF1C2', '#E0A100'], ['#D9F1FF', '#3FA7
 const gpal = w => GPAL[Object.keys(WORD_PIC).indexOf(w) % GPAL.length];
 // 这周能玩的词：本周单词里有图的；不够 3 个就用动物
 function gameWords(T = todayTasks()) {
-  const other = T.tasks.find(x => x.t === 'game')?.other;
-  const week = other || T.week;
+  const week = T.week;
   const ws = week.words.filter(w => WORD_PIC[w]);
   // 本周的录音提前下载好（只下载一次），点卡片时马上出声
   const list = ws.length >= 3 ? ws.slice(0, 6) : GAME_FALLBACK;
   setTimeout(() => preloadVoices(gameLines(list)), 400);
-  return { theme: ws.length >= 3 ? (other ? other.theme : `第 ${T.weekN} 周 · ${week.theme}`) : '小动物', words: list };
+  return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${week.theme}` : '小动物', words: list };
 }
 
 /* 啾啾的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。

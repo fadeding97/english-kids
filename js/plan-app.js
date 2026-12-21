@@ -166,33 +166,6 @@ function seriesEp(it, dayN, match = -1) {
   }
   return day.eps[it.n];
 }
-// 只保存当天手动换过的分集，按年龄方案和任务位置隔离。
-function swaps() {
-  const saved = pstore.get('daily-swaps', {});
-  return saved.date === todayIso() ? saved : {date: todayIso()};
-}
-const slot = k => [planStage(), months < 12 ? 0 : months < 18 ? 1 : months < 60 ? 2 : 3, k].join('/');
-function swapTask(k) {
-  const T = todayTasks(), x = T.tasks[k];
-  if (!x || doneToday(T).includes(k)) return;
-  const saved = swaps(), st = planStage();
-  if (x.t === 'game') {
-    const i = saved[slot(k)]?.week ?? T.w;
-    saved[slot(k)] = {week: (i + T.ws.length - 1) % T.ws.length};
-    pstore.set('daily-swaps', saved);
-    return render();
-  }
-  const pool = ITEMS.filter(i => i.t === x.t && i.s.includes(months < 18 ? stageFor(months) : st)
-    && !i.warn && media(i)?.episodes.length && (x.label !== '自然拼读' || /Alphablocks|LeapFrog|WordWorld/.test(i.n)));
-  const other = pool.length ? pool[(pool.indexOf(x.it) + 1) % pool.length] : x.it;
-  const ep = other === x.it ? (x.ep + 1) % media(other).episodes.length : seriesEp(other, T.dayN);
-  if (other === x.it && ep === x.ep) return toast('暂时没有其他同类资源');
-  saved[slot(k)] = {n: other.n, ep};
-  pstore.set('daily-swaps', saved);
-  if (view.mode === 'detail') openTask(k, false);
-  else render();
-  toast('已换成' + other.cn);
-}
 // 用标题和本周词汇挑选主题分集。保留未听完的集，手工指定的分集优先。
 const themeCache = new Map();
 function themedEpisode(it, week, pos) {
@@ -211,29 +184,23 @@ function todayTasks() {
   const pos = planPos();
   const locked = weekLocked(pos.w);
   const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
-  const choices = swaps();
   const tasks = dailyMix(pos, week).map(([source, label, min, tip, name], k) => {
     if (source === 'find') {
-      const other = pos.ws[choices[slot(k)]?.week];
-      if (other) name = '找一找 · ' + other.theme;
       const key = JSON.stringify([planStage(), label, name]);
-      return { k, key, t: 'game', label, min, tip, name, other, reason: other ? '换组练习' : week.theme };
+      return { k, key, t: 'game', label, min, tip, name, reason: week.theme };
     }
-    const alt = choices[slot(k)];
-    const replacement = alt && ITEMS.find(i => i.n === alt.n && media(i)?.episodes[alt.ep]);
-    const it = replacement || ITEMS.find(i => i.n === (source.n || source));
+    const it = ITEMS.find(i => i.n === (source.n || source));
     const eps = media(it).episodes;
     const match = source.t ? eps.findIndex(e => e.title.includes(source.t)) : themedEpisode(it, week, pos);
-    const ep = replacement ? alt.ep : source.t && match >= 0 ? match : seriesEp(it, pos.dayN, match);
-    if (replacement) tip = '一起听一小段，挑一句喜欢的话，轮流模仿。';
+    const ep = source.t && match >= 0 ? match : seriesEp(it, pos.dayN, match);
     name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
     const bare = !/[A-Za-z一-龥]/.test(name) || /^S\d+\s*E\d+/i.test(name) || name.toLowerCase() === it.n.toLowerCase();
     if (bare) name = it.cn;   // 集名只有编号时，就显示系列名
     const key = JSON.stringify([planStage(), it.n, eps[ep].bvid, eps[ep].page || 1]);
     const prev = progress[it.n];
     const resume = prev?.ep === ep && prev.t > 15 && prev.t < eps[ep].duration - 20;
-    const reason = resume ? '继续上次 ' + fmtDur(prev.t) : replacement ? '已替换' : match === ep || (!week.generic && it.t === 'book') ? week.theme : '拓展';
-    return { k, key, t: it.t, label, min, it, ep, name, reason, source: JSON.stringify(replacement ? alt : source), from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
+    const reason = resume ? '继续上次 ' + fmtDur(prev.t) : match === ep || (!week.generic && it.t === 'book') ? week.theme : '拓展';
+    return { k, key, t: it.t, label, min, it, ep, name, reason, source: JSON.stringify(source), from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
   });
   return Object.assign({}, pos, { week, locked, tasks });
 }
@@ -256,29 +223,20 @@ function doneToday(T = todayTasks(), state = taskChecks(T)) {
 }
 function recordTask(k, T, mode) {
   const state = taskChecks(T), key = T.tasks[k].key, date = state.date;
-  const c = checks(), keys = T.tasks.map(x => x.key);
-  state.groups ||= {};
-  state.modes ||= {};
-  if (!Object.keys(state.groups).length && (c[date]?.length || 0) > doneToday(T, state).length)
-    state.groups.legacy = state.keys.slice();
-  state.groups[slot('plan')] = keys;
-  state.keys = state.keys.filter(v => v !== key);
-  if (mode) { state.keys.push(key); state.modes[key] = mode; }
-  else delete state.modes[key];
+  const c = checks();
+  if (!state.keys.includes(key)) state.keys.push(key);
   pstore.set('task-checks', state);
   const history = pstore.get('practice-log', {});
   history[date] = (history[date] || []).filter(v => v.key !== key);
-  if (mode) history[date].push({key, mode, stage:planStage(), source:T.tasks[k].source});
+  history[date].push({key, mode, stage:planStage(), source:T.tasks[k].source});
   for (const d of Object.keys(history)) if (d < dkey(addDays(midnight(), -13))) delete history[d];
   pstore.set('practice-log', history);
   const done = doneToday(T, state);
-  c[date] = Object.values(state.groups).map(group => group.flatMap((v,i) => state.keys.includes(v) ? [i] : []))
-    .sort((a,b) => b.length - a.length)[0];
-  pstore.set('checks', c);
-  if (done.length === 3) awardSticker();
-  else if (!mode && c[date].length < 3) {
-    const s = stickers(); delete s[date]; pstore.set('stickers', s);
+  if (done.length > (c[date] || []).length) {
+    c[date] = done;
+    pstore.set('checks', c);
   }
+  if (done.length === 3) awardSticker();
   return done.length === 3;
 }
 
@@ -383,18 +341,17 @@ function todayView() {
     </section>
     <section class="td-card fun">
       <div class="td-top">
-        <div><b class="td-title">今天的 3 件事</b><span class="td-sub">第 ${T.dayN} 天 · 建议 ${T.tasks.reduce((n,x) => n + x.min, 0)} 分钟${st ? ` · 连续 ${st} 天` : ''}</span></div>
+        <div><h2 class="sec-h td-title">今天的 3 件事</h2><span class="td-sub">第 ${T.dayN} 天 · 建议 ${T.tasks.reduce((n,x) => n + x.min, 0)} 分钟${st ? ` · 连续 ${st} 天` : ''}</span></div>
         <span class="td-stars" aria-label="完成 ${done.length} / 3">${[0, 1, 2].map(i => star(i < done.length)).join('')}</span>
       </div>
       <div class="td-tasks">${T.tasks.map(x => {
         const ok = done.includes(x.k);
         const title = taskTitle(x);
-        return `<div class="task-row"><button class="td-task${ok ? ' ok' : ''}" type="button" data-task="${x.k}" style="--k:${(UCOL[x.t] || UCOL.play)[0]}">
+        return `<button class="td-task${ok ? ' ok' : ''}" type="button" data-task="${x.k}" style="--k:${(UCOL[x.t] || UCOL.play)[0]}">
           <span class="td-thumb${x.it ? '' : ' gm-thumb'}">${x.it ? art(x.it, '', 120) : pic(gw.words[0])}</span>
           <span class="td-txt"><small>${x.label} · 建议 ${x.min} 分钟</small><b>${esc(title)}</b>
-          <small>${ok ? (taskChecks(T).modes?.[x.key] === 'offline' ? '已线下陪练' : '已完成') : esc(x.reason || T.week.theme)}${x.it && media(x.it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(x.it).episodes[x.ep].duration) : ''}</small></span>
-          <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>
-          <button class="task-action" type="button" data-${ok ? 'undo' : 'swap'}="${x.k}" aria-label="${ok ? '撤销打卡' : '换一个'} · ${esc(title)}">${ok ? '撤销' : '换一个'}</button></div>`;
+          <small>${ok ? '已完成' : esc(x.reason || T.week.theme)}${x.it && media(x.it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(x.it).episodes[x.ep].duration) : ''}</small></span>
+          <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>`;
       }).join('')}
 </div>
       ${T.locked ? `<button class="td-lock" type="button" data-go-vip="1">第 ${PLAN_FREE_WEEKS + 1} 周起的主题计划是会员内容，现在是自由练习 · 了解会员 ›</button>` : ''}
@@ -417,33 +374,25 @@ function taskPanel(it) {
   if (view.task == null) return '';
   const T = todayTasks(), x = T.tasks[view.task];
   if (!x || x.it !== it || x.key !== view.taskKey) return '';
-  const done = doneToday(T), ok = done.includes(x.k), last = done.filter(k => k !== x.k).length >= 2;
+  const done = doneToday(T), ok = done.includes(x.k);
   const next = T.tasks.find(v => v.k !== x.k && !done.includes(v.k));
   return `<section class="tk">
-      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(x.name) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
+      <div class="tk-head"><span>任务 ${x.k + 1} / 3 · ${x.label}${x.from ? '：' + esc(taskTitle(x)) : ''}</span>${ok ? '<em>已完成</em>' : ''}</div>
       ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
       ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>这周在生活里多说的词</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
-      <button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${ok ? '已完成，返回首页' : last ? '完成，今天打卡' : '完成，下一项 · ' + next.label}</button>
+      ${ok ? '' : `<button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${next ? '完成，下一项 · ' + next.label : '完成，今天打卡'}</button>`}
       <div class="task-tools"><span>建议 ${x.min} 分钟${media(it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(it).episodes[x.ep].duration) : ''}</span>
-      ${ok ? '' : `<button type="button" data-swap="${x.k}">换一个</button>`}</div>
-      <div class="offline" hidden><span>尚未确认本集播放。如果已在家陪练，可以单独记录。</span>
-      <button type="button" data-offline="${x.k}">已线下陪练</button><button type="button" data-dismiss="1">返回</button></div>
+      </div>
     </section>`;
 }
-function finishTask(k, date, offline = false) {
+function finishTask(k, date) {
   const T = todayTasks(), x = T.tasks[k];
   if (date !== todayIso() || !x || x.key !== view.taskKey || view.task !== k) {
     toast('今天的任务已更新，请重新选择');
     return go({ mode: 'home' });
   }
-  if (doneToday(T).includes(k)) return go({ mode: 'home' });
-  if (x.it && !offline && !(player.item === x.it.id && player.idx === x.ep && player.confirmed && player.t > 0)) {
-    const panel = document.querySelector('.offline');
-    panel.hidden = false;
-    panel.scrollIntoView({block:'center'});
-    return;
-  }
-  const all = recordTask(k, T, offline ? 'offline' : x.it ? 'media' : 'game');
+  if (doneToday(T).includes(k)) return;
+  const all = recordTask(k, T, x.it ? 'media' : 'game');
   if (all) { if (player.item != null) stopPlayer(); navStack = []; return go({ mode: 'done' }, { dir: 'fwd' }); }
   const done = doneToday(T);
   const next = [0, 1, 2].find(i => !done.includes(i));
@@ -547,7 +496,7 @@ function planView2() {
   <section class="pw">
     <div class="pw-top"><b>本周打卡 ${stt.days} 天</b><span>听了 ${stt.min} 分钟${wk.words && wk.words.length ? ` · ${wk.words.length} 个新词` : ''}</span></div>
     <div class="pw-days">${dots}</div>
-    <div class="task-tools"><span>本周练习</span>${[['media','音视频'],['game','游戏'],['offline','线下']].map(([mode,label]) => `<span>${label} ${sessions.filter(x=>x.mode === mode).length} 次</span>`).join('')}</span></div>
+    <div class="task-tools"><span>本周练习</span>${[['media','音视频'],['game','游戏']].map(([mode,label]) => `<span>${label} ${sessions.filter(x=>x.mode === mode).length} 次</span>`).join('')}</div>
   </section>
   <section class="pt2" style="--bg:${tbg};--deep:${tdeep}">
     <div class="pt2-h"><span class="pt2-pic">${wkPic(wk)}</span><div><small>第 ${pos.weekN} 周 · ${wk.round || pos.weekN > ws.length ? '主题复习' : '本周主题'}</small><b>${esc(wk.theme)}</b></div></div>
@@ -639,16 +588,6 @@ async function exitElder() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.closest('.td-card,.el,.pt2,.td-week') && refreshDay()) return toast('新的一天，计划已更新');
-  if (t.dataset.dismiss) { t.closest('.offline').hidden = true; return; }
-  if (t.dataset.offline != null) return finishTask(Number(t.dataset.offline), view.date, true);
-  if (t.dataset.swap != null) {
-    if (view.date !== todayIso()) return go({mode:'home'});
-    return swapTask(Number(t.dataset.swap));
-  }
-  if (t.dataset.undo != null) {
-    recordTask(Number(t.dataset.undo), todayTasks(), null);
-    render(); return toast('已撤销本项打卡');
-  }
   if (t.dataset.task != null) return openTask(Number(t.dataset.task));
   if (t.dataset.taskDone != null) return finishTask(Number(t.dataset.taskDone), t.dataset.taskDate);
   if (t.dataset.share) return shareCard();

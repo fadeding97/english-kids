@@ -21,7 +21,8 @@ const playback = p => p.evaluate(() => ({
 // 连播测试固定使用同一套多集素材，不依赖当天主题。
 const enterSeries = async p => {
   await p.evaluate(() => {
-    pstore.set('daily-swaps', {date:todayIso(), [slot(0)]:{n:'Mother Goose Club',ep:0}});
+    PLAN_WEEKS.s1[0].song = [{n:'Mother Goose Club',t:'Bingo'}];
+    annualPlans.clear();
     render();
   });
   await enter(p);
@@ -251,10 +252,7 @@ test('家长限时到点锁定，不能继续计时', async (p, frame) => {
   assert.equal(await p.locator('#player iframe').count(), 0);
 });
 
-const finish = async (p, n) => {
-  await p.tap('[data-task-done="' + n + '"]');
-  if (await p.isVisible('[data-offline]')) await p.tap('[data-offline]');
-};
+const finish = (p, n) => p.tap('[data-task-done="' + n + '"]');
 const changeAge = (p, months) => p.evaluate(m => setMonths(m), months);
 const done = p => p.evaluate(() => doneToday());
 // 切换阶段 400ms 后会预加载新词录音，等这一批请求解码完再刷新，避免中断 WebKit 的请求。
@@ -310,7 +308,8 @@ test('旧记录只绑定一次，历史、贴纸、同阶段进度保留', async
   assert.deepEqual(await done(p), []);
   await p.evaluate(() => {
     profile.env = '';
-    pstore.set('daily-swaps', {date:todayIso(), [slot(0)]:{n:'Mother Goose Club',ep:1}});
+    PLAN_WEEKS.s1[0].song = [{n:'Mother Goose Club',t:'London Bridge'}];
+    annualPlans.clear();
   });
   assert.deepEqual(await done(p), [2]);
 });
@@ -327,7 +326,6 @@ test('手机任务按钮中心能点到，底部不与导航重叠', async p => 
   // 直接点屏幕坐标，避免 locator.tap() 自动滚动掩盖误触问题。
   const box = await p.locator('.tk-done').boundingBox();
   await p.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
-  await p.tap('[data-offline]');
   await p.waitForSelector('[data-task-done="1"]');
   assert.deepEqual(await done(p), [0]);
 });
@@ -509,44 +507,36 @@ test('隔夜唤醒刷新首页，轮换复习，不自动打开昨天的卡片',
   assert.ok(themes.every((v,i) => !i || themes[i-1] !== v));
 });
 
-test('换一个只替换本项，未播放需明确线下完成，撤销后收回当日贴纸', async p => {
-  const keys = () => p.evaluate(() => todayTasks().tasks.map(t=>t.key));
-  const first = await keys();
-  await p.tap('[data-swap="1"]');
-  const second = await keys();
-  assert.deepEqual(second.map((v,i)=>v===first[i]),[true,false,true]);
-  await p.reload();
-  assert.deepEqual(await keys(),second);
+test('首页和播放页精简操作，直接完成不虚增播放时长', async p => {
   await enter(p);
-  await p.tap('[data-task-done="0"]');
-  assert.deepEqual(await done(p),[]);
-  await p.tap('[data-offline]');
+  await finish(p,0);
+  await p.waitForSelector('[data-task-done="1"]');
+  assert.equal(await p.locator('.offline,[data-dismiss],[data-swap],[data-offline]').count(),0);
+  for (const theme of ['light','dark']) {
+    await p.evaluate(t => document.documentElement.dataset.theme=t,theme);
+    assert.equal(await p.locator('.tk').evaluate(el=>getComputedStyle(el).backgroundColor),
+      theme==='light' ? 'rgb(255, 255, 255)' : 'rgb(44, 42, 39)');
+  }
   await finish(p,1);
   await finish(p,2);
   await p.waitForSelector('.dn');
-  assert.equal(await p.locator('#player iframe').count(),0);
   await p.reload();
-  assert.match(await p.innerText('[data-task="0"]'), /已线下陪练/);
-  await p.tap('[data-undo="0"]');
-  assert.deepEqual(await done(p),[1,2]);
-  assert.deepEqual(await p.evaluate(()=>[stickers(),useHist(),streak()]),[{}, {}, 0]);
+  assert.deepEqual(await done(p),[0,1,2]);
+  assert.deepEqual(await p.evaluate(()=>useHist()),{});
+  assert.equal(await p.locator('[data-undo],[data-swap]').count(),0);
 });
 
-test('小屏标题、触控与游戏替换', async p=>{
+test('小屏任务卡与全站标题字体一致', async p=>{
+  assert.ok(await p.evaluate(()=>{
+    const font = sel => getComputedStyle(document.querySelector(sel)).font;
+    return font('.td-title') === font('.td-sechead .sec-h') &&
+      getComputedStyle(document.querySelector('.td-txt b')).fontFamily === getComputedStyle(document.body).fontFamily;
+  }));
   for(const width of [320,375,390,430]){
     await p.setViewportSize({width,height:width===320?568:844});
-    assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.td-task,.task-action')].every(b=>b.offsetHeight>=44 && b.offsetWidth>=44) && [...document.querySelectorAll('.td-txt b')].every(b=>b.scrollWidth<=b.clientWidth) && document.documentElement.scrollWidth===innerWidth));
+    assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.td-task')].every(b=>b.offsetHeight>=44 && b.offsetWidth>=44) && [...document.querySelectorAll('.td-txt b')].every(b=>b.scrollWidth<=b.clientWidth) && document.documentElement.scrollWidth===innerWidth));
     if(width===390 && process.env.SHOT) await p.screenshot({path:'../scratch/home.png',scale:'css'});
   }
-  await changeAge(p,20);
-  const first = await p.evaluate(()=>gameWords().words);
-  await p.tap('[data-swap="2"]');
-  const changed = await p.evaluate(()=>gameWords().words);
-  assert.notDeepEqual(changed,first);
-  await p.tap('[data-task="2"]');
-  assert.deepEqual(await p.evaluate(()=>G.order.slice().sort()),changed.sort());
-  await p.tap('[data-gback]');
-  assert.deepEqual(await done(p),[]);
 });
 
 async function suite(name, engine) {

@@ -543,7 +543,6 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .td-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .td-top > div { display: grid; gap: 2px; }
 .td-sub { font-size: 13px; font-weight: 600; color: var(--label-2); }
-.td-title { font-size: 20px; font-weight: 800; }
 .td-streak { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 15px; background: var(--bg); color: #C2410C; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .td-streak .ico { width: 14px; height: 14px; }
 .td-bar { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
@@ -574,14 +573,14 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .td-week span { display: grid; gap: 2px; } .td-week b { font-size: 15px; } .td-week small { font-size: 13px; color: var(--label-2); }
 .td-week em { font-style: normal; font-size: 13px; font-weight: 700; color: #26A85A; }
 /* 做任务 */
-.tk { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
+.tk { display: grid; gap: 12px; padding: 16px; border-radius: 22px; background: var(--fun-card); color: var(--fun-ink); box-shadow: 0 4px 0 rgba(120,90,50,.12); }
 .tk-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: var(--label-2); }
 .tk-head em { font-style: normal; color: #26A85A; }
-.tk-tip { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #FFF6E5; }
-.tk-tip b { font-size: 13px; color: #8A4B00; } .tk-tip span { font-size: 15px; line-height: 1.5; color: #4A3200; }
+.tk-tip { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--phrase-bg); }
+.tk-tip b { font-size: 13px; color: var(--fun-ink); } .tk-tip span { font-size: 15px; line-height: 1.5; color: var(--fun-ink); }
 .tk-words { display: grid; gap: 8px; } .tk-words b { font-size: 14px; }
 .tk-words div { display: flex; flex-wrap: wrap; gap: 6px; }
-.tk-words span { font-size: 14px; padding: 5px 11px; border-radius: 14px; background: var(--bg); }
+.tk-words span { font-size: 14px; padding: 5px 11px; border-radius: 14px; background: var(--fun-bg); }
 .tk-done { height: 50px; font-size: 16px; }
 /* 手机上先显示任务操作，避免陪伴提示和词卡把按钮推到底栏下面。 */
 @media (max-width: 760px) {
@@ -674,16 +673,13 @@ body.fun, body.fun .main { background: var(--fun-bg); }
 @media (min-width: 761px) { .sky .mas-say { right: auto; max-width: 380px; } }
 /* 3 件事：糖果风格 */
 .td-card.fun { background: none; padding: 0; gap: 12px; margin-top: -10px; }
-.td-card.fun .td-title { font: 900 21px var(--round); color: var(--fun-ink); }
-.td-card.fun .td-sub { font-size: 12px; }
 .td-stars { display: flex; gap: 3px; }
 .td-stars svg { width: 28px; height: 28px; fill: var(--star-off); }
 .td-stars svg.on { fill: #FFC93C; stroke: #E8A800; stroke-width: 1.2; stroke-linejoin: round; animation: gmPop .5s var(--spring-bouncy); }
 .fun .td-task { background: var(--fun-card); border-radius: 22px; padding: 12px; box-shadow: 0 5px 0 color-mix(in srgb, var(--k) 30%, transparent); transition: transform .15s var(--press), box-shadow .15s var(--press); }
 .fun .td-task:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--k) 30%, transparent); }
 .fun .td-thumb, .fun .td-thumb .art { width: 58px; height: 58px; border-radius: 16px; }
-.fun .td-txt b { font: 800 16px var(--round); color: var(--fun-ink); }
-.fun .td-txt small { color: var(--k); font-weight: 700; }
+.fun .td-txt b { font-size: 16px; color: var(--fun-ink); }
 .fun .td-task.ok .td-txt b { color: var(--label-3); }
 .fun .td-state { width: 42px; height: 42px; box-shadow: 0 4px 0 #C8102E; }
 .fun .td-task.ok .td-state { box-shadow: 0 4px 0 #2A9D49; }
@@ -1194,27 +1190,17 @@ body.kid .back { font-size: 18px; font-weight: 600; }
 .mini-seg button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 13px; }
 .mini-seg button[aria-checked="true"] { background: var(--bg); font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
 a.cell2 { text-decoration: none; }
-/* 每一项有独立的操作区，避免把换资源误点成播放。 */
-.task-row { display: flex; align-items: center; gap: 5px }
-.task-row .td-task { flex: 1; min-width: 0; gap: 9px }
-.task-row .td-thumb .art { width:100%; height:100% }
-.task-row .art:not(:has(.u-thumb)) .u-ic { inset:22%; width:56%; height:56% }
-.task-row .td-txt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25 }
-.task-row .td-txt small { color:var(--label-2); white-space: normal; line-height: 1.35 }
-.task-action, .task-tools button, .offline button { min-height: 44px; min-width: 48px; color: var(--accent); font-weight: 700; font-size: 14px }
-.task-row .task-action { font-size:13px; border-radius:14px; background:var(--card); color:var(--label) }
-.task-row .task-action:active { background:var(--sep) }
+.td-tasks .td-thumb .art { width:100%; height:100% }
+.td-tasks .art:not(:has(.u-thumb)) .u-ic { inset:22%; width:56%; height:56% }
+.td-tasks .td-txt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25 }
+.td-tasks .td-txt small { color:var(--label-2); white-space: normal; line-height: 1.35 }
 .task-tools { display:flex; justify-content: space-between; align-items: center; font-size:14px; color:var(--label-2) }
-.offline:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:8px; grid-row:3; padding:12px; border-radius:14px; background:var(--bg); line-height:1.45 }
-.offline span { grid-column:1/-1 }
-.offline button { background:var(--card); border-radius:12px }
 @media(max-width:420px) {
-  .task-row .td-task { padding:10px 8px }
-  .task-row .td-state { width:27px; height:27px }
-  .task-row .td-thumb { width:42px; height:42px }
-  .td-card.fun .td-sub { display:block }
+  .td-tasks .td-task { padding:10px 8px }
+  .td-tasks .td-state { width:27px; height:27px }
+  .td-tasks .td-thumb { width:42px; height:42px }
 }
-@media(max-width:359px) { .task-row .td-thumb { display:none } }
+@media(max-width:359px) { .td-tasks .td-thumb { display:none } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1292,9 +1278,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=phase2a"></script>
+<script src="js/plan-app.js?v=phase2b"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=phase2a"></script>
+<script src="js/games.js?v=phase2b"></script>
 <script>
 
 const LINKS = {
@@ -1953,7 +1939,7 @@ async function prepareContinuation(frame) {
     if (!frame.isConnected || !player.continuing || !settings.autoNext || settings.loop || !navigator.onLine || needsSoundTap()) return;
     confirmPlayback();
   } catch {
-    if (frame.isConnected && !player.confirmed) toast('暂时无法确认接播，请重试或换一个');
+    if (frame.isConnected && !player.confirmed) toast('暂时无法确认接播，请重试');
   } finally {
     clearTimeout(timeout);
   }
@@ -2030,7 +2016,7 @@ function updateElapsed() {
   const elapsed = $('elapsed');
   if (!player.confirmed) {
     if (settings.limit) elapsed.textContent = '开播后请在 ' + Math.min(30, remaining()) + ' 秒内确认';
-    else if (player.waiting >= 10) elapsed.textContent = '未播放？请重试或换一个';
+    else if (player.waiting >= 10) elapsed.textContent = '未播放？请重试';
     else if (player.startMode === 'muted') elapsed.textContent = '正在接播，点播放器喇叭开声音';
     else if (player.continuing && needsSoundTap()) elapsed.textContent = player.listen ? '点封面中央播放' : '等待有声播放';
     else elapsed.textContent = canAutoNext() ? '听到声音后点一次，按片长切换' : '听到声音后请确认';
