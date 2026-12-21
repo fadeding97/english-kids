@@ -2193,6 +2193,10 @@ function meView() {
       <button class="cell2" type="button" data-open-settings="1"><span>每天观看时长</span><b>${settings.limit ? settings.limit + ' 分钟' : '不限'} ›</b></button>
       <button class="cell2" type="button" data-open-settings="1"><span>家长设置</span><b>›</b></button>
     </div>
+    <form action="/logout" method="post">
+      <button class="btn btn-gray" style="width:100%;min-height:44px">退出登录</button>
+      <p class="group-f">退出后本机仍保留学习记录。</p>
+    </form>
     <div class="me-about">
       <p>版本 ${APP_VERSION}</p>
       <p>屏幕时间建议参考 WHO（2019）与美国儿科学会（2016）指南。</p>
@@ -2628,6 +2632,10 @@ $('q').addEventListener('input', e => onSearch(e.target.value, false));
 document.addEventListener('input', e => { if (e.target.id === 'mq') onSearch(e.target.value, true); });
 
 // 只允许链接到本站已有专辑。保持家长设置，等用户点播放才加载播放器。
+// 从浏览器历史缓存恢复时，重新核对登录状态。
+window.addEventListener('pageshow', async e => {
+  if (e.persisted && (await fetch('/session').catch(() => null))?.status === 401) location.reload();
+});
 const albumId = new URLSearchParams(location.search).get('album');
 if (albumId && !settings.kid && !settings.elder) {
   // 兼容之前分享的专辑地址，旧编号只用来定位条目，不再请求旧播放器。
