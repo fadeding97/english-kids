@@ -113,6 +113,7 @@ const G = { round: 0, order: [], opts: [], picked: null, wrong: [] };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function newFind(first) {
   const { words } = gameWords();
+  G.misses = [];
   G.order = shuffle(words);
   if (words.includes(first)) G.order = [first, ...G.order.filter(w => w !== first)];
   G.round = 0; nextRound();
@@ -155,6 +156,7 @@ document.addEventListener('click', e => {
   if (b.dataset.gback) { try { speechSynthesis.cancel(); stopVoice(); } catch (x) {} const en = navStack.pop(); return go(en ? en.view : { mode: 'home' }, { dir: 'back' }); }
   if (b.dataset.game && view.mode === 'game') { if (b.dataset.game === 'find') newFind(); view.value = b.dataset.game; render(); if (b.dataset.game === 'find') speak(askText(G.order[0])); return; }
   if (b.dataset.goGame) { if (b.dataset.goGame === 'find') { newFind(); say(askText(G.order[0])); } go({ mode: 'game', value: b.dataset.goGame }, { push: true, dir: 'fwd' }); return; }
+  if (b.dataset.story) { stopVoice(); return speakTTS(b.dataset.story); }
   if (b.dataset.say) {
     const w = b.dataset.say, x = WORD_PIC[w] || [];
     say(x[1] ? `${w}! ${x[1]}` : `${w}!`);
@@ -165,7 +167,7 @@ document.addEventListener('click', e => {
   if (b.dataset.pick) {
     const w = G.order[G.round], x = b.dataset.pick;
     if (x === w) { G.picked = w; render(); say(['Great!', WORD_PIC[w][1] ? `${w}! ${WORD_PIC[w][1]}` : `${w}!`]); }
-    else { if (!G.wrong.includes(x)) G.wrong.push(x); render(); say([`That's ${x}.`, askText(w)]); }
+    else { if (!G.wrong.length) G.misses.push(w); if (!G.wrong.includes(x)) G.wrong.push(x); render(); say([`That's ${x}.`, askText(w)]); }
     return;
   }
   if (b.dataset.gnext) {
@@ -174,3 +176,37 @@ document.addEventListener('click', e => {
     render(); speak(askText(G.order[G.round]));
   }
 });
+
+// 每个故事的三幅图对应 practiceWeeks 的前三个词。
+const stories = [
+  'A dog runs.|A cat follows.|A duck leads them home.',
+  'A feather lands on my head.|It tickles my nose.|I close my eyes and sneeze!',
+  'Time to eat!|I pour the milk.|Oops! I need water to wash up.',
+  'I paint a red boat.|It sails on blue waves.|A yellow sun comes out.',
+  'Our car stops.|Here comes the bus.|Off we go!',
+  'Time for a bath.|Pop the bubbles!|Now we snuggle in bed.',
+  'One little star shines.|Two more appear.|Now I see three!',
+  'Hello, little bird!|Bye-bye, little bird!|Mommy, it came back!',
+  'The cow is sleepy.|The pig is snoring.|The sheep sings them a song.',
+  'I pack an apple.|You bring a banana.|We share some water.',
+  'Here is my ball.|I hold it in my hands.|Ready, set, go!',
+  'The sun comes up.|The tree casts a shadow.|A bird rests in the shade.',
+  'Mommy hides.|Daddy looks under the table.|Baby finds her!'
+];
+function lessonView() {
+  const T = todayTasks(), x = T.tasks[view.task];
+  const i = Math.max(0,practiceWeeks.findIndex(([theme]) => theme === (aliases[T.week.theme] || T.week.theme)));
+  const words = practiceWeeks[i][1].split(' '), talk = x.k === 2;
+  const answers = ['dog cat duck','head nose eyes','milk water apple','red blue yellow','car bus','bath bed',
+    'one two three','mommy daddy baby','cow pig sheep','apple banana water','go stop','sun tree bird','mommy daddy baby'];
+  const lines = talk ? answers[i].split(' ') : stories[i].split('|');
+  const question = ['Who is hiding?', 'What can you touch?', 'What would you like?', 'What color can you see?',
+    'What is coming?', 'What do we need at bedtime?', 'How many?', 'Who is here?', 'Who lives on the farm?',
+    'What shall we pack?', 'What shall we do?', 'What can you see?', 'Who is hiding?'][i];
+  return `<section class="tk"><h2>${esc(x.name)}</h2>
+    <p>${talk ? '点图听示范，再轮流说一遍。' : '从上往下点图，听三句小故事。'}</p>
+    ${talk ? `<button class="btn btn-accent" data-story="${question}">🔊 ${question}</button>` : ''}
+    ${lines.map((line,j) => `<button class="tk-tip" style="grid-template-columns:64px 1fr;align-items:center;text-align:left" data-${talk?'say':'story'}="${esc(line)}">
+      ${pic(talk ? line : words[j])}<span>🔊 ${esc(line)}</span></button>`).join('')}
+    </section>${taskPanel()}`;
+}

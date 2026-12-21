@@ -71,7 +71,14 @@ function weeksFor(st) {
       : [d ? words[d % words.length] + '!' : line, scene]);
     return {theme, words, phrases, focus:scene, generic:true};
   }));
-  const goals = ['听一听，先熟悉声音', '找一找，用动作回应', '一起模仿，轮流回应', '回到生活场景再练一次'];
+  const goals = [
+    ['听熟声音','跟随节奏','听声看物','在日常作息中重复'],
+    ['听词看图','指认实物','模仿动作','用动作回应问候'],
+    ['听懂名词','模仿动词','执行一步指令','听指令找东西'],
+    ['跟唱关键词','说出物品名','组合两个词','用短语提出请求'],
+    ['听懂情景','回答简单问题','分角色对话','用短句讲故事'],
+    ['辨认开头音','拼读短词','跟读短句','独立读图并复述']
+  ][STAGES.indexOf(s)];
   const weeks = goals.flatMap((goal, round) => topics.map(w => ({
     ...w, round, en: w.en || goal, focus: goal + '。' + w.focus,
   })));
@@ -107,131 +114,80 @@ const cleanEp = t => {
   const brand = /^(little baby bum|the wiggles( nursery rhymes)?|mother goose club|super simple songs|english rhymes|nursery rhymes)$/i;
   return segs.find(x => !brand.test(x)) || segs[0] || t;
 };
-// 同一位置只在同类系列中轮换，亲子活动直接使用本周的词和每日一句。
-function dailyMix(pos, week) {
-  // 今天的完成不参与当天排序。前两天刚做过的降序，间隔七天的优先复习。
-  const history = pstore.get('practice-log', {});
-  const dates = [1,2,7].map(n => dkey(addDays(midnight(), -n)));
-  function choose(pool) {
-    const offset = (pos.d + week.round) % pool.length;
-    const ordered = pool.slice(offset).concat(pool.slice(0,offset));
-    const seen = (x, d) => history[dates[d]]?.some(v => v.stage === planStage() && v.source === JSON.stringify(x));
-    const fresh = ordered.filter(x => !seen(x,0) && !seen(x,1));
-    return fresh.find(x => seen(x,2)) || fresh[0] || ordered.find(x => !seen(x,0)) || ordered[0];
-  }
-  const pick = (...names) => names[(pos.dayN - 1) % names.length];
-  const dialogue = (...topics) => ({ n: 'Daily Routine English', t: pick(...topics) });
-  const word = week.words[pos.d % week.words.length];
-  const st = planStage();
-  const songs = week.generic ? [] : week.song.filter(x => media(x)?.episodes.some(e => usable(e) && e.title.includes(x.t)));
-  if (['动物叫声','吃饭时间'].includes(week.theme)) {
-    const more = week.theme === '动物叫声' ? ['Animal Sounds Song', 'Old MacDonald Had A Farm', 'Mary Had A Little Lamb'] : ['Pat-a-Cake'];
-    for (const t of more) songs.push({n:'Little Baby Bum', t});
-  }
-  const song = songs.length ? [choose(songs), '主题儿歌', 5, week.tips.song]
-    : [pick('Mother Goose Club', 'Little Baby Bum'), '动作儿歌', 5, '大人跟唱，配上拍手或挥手，宝宝听声音就好。'];
-  const game = ['find', st === 's5' ? '单词游戏' : '听音辨物', 5, '', '听一听，找一找'];
-  const book = [pick('Elephant & Piggie', 'Biscuit'), '英文共读', 8, '先看图猜故事，再轮流读一句。'];
-  if (months < 18 || st === 's0' || st === 's1') {
-    const baby = months < 12 || st === 's0';
-    const books = week.generic ? ['Goodnight Moon', 'Dear Zoo'] : week.book;
-    const plays = week.generic ? ['English Fingerplays', 'Daily Routine English'] : week.play;
-    return [
-      baby ? [pick('English Lullabies', 'Wee Sing Fingerplays'), '童谣', 3, '屏幕转向大人，轻声哼唱，抱着宝宝轻轻摇。'] : song,
-      [choose(books), '绘本指认', baby ? 3 : 4, '大人先听，再用纸书或身边的实物指给宝宝看。' + (week.generic ? '' : week.tips.book)],
-      [choose(plays), '亲子互动', 3, '大人先听示范，放下手机和宝宝一起做。' + (week.generic ? '' : week.tips.play)],
-    ];
-  }
-  if (st === 's2') return [song, [pick('Dear Zoo', 'Where’s Spot?'), '启蒙绘本', 5, '翻页前停一下，和宝宝一起找小动物。'], game];
-  if (st === 's3') return [song, [pick('Maisy', 'Pocoyo'), '动画', 6, '看完一起模仿主角的动作。'], game];
-  if (st === 's4') return [[pick('Daniel Tiger', 'Bing'), '情景动画', 7, '看看主角遇到了什么问题。'], book,
-    [dialogue('Getting Ready for School', 'Playing Together', 'Waiting in Line', 'Jumping Rope', 'On the Slide', 'On the Swing', 'In the Park'), '亲子对话', 5, '听完选一句对话，家长和孩子分角色演一遍，再交换角色。']];
-  if (months < 60) return [[pick('Alphablocks', 'LeapFrog Letter Factory'), '自然拼读', 7, '一起找相同开头音的单词。'], book, game];
-  return [[pick('Curious George', 'Little Bear'), '听力理解', 9, '听一段停下来，猜猜接下来会发生什么。'], book,
-    [dialogue('Learning to Skate1', 'Learning to Skate2', 'In the Bookstore1', 'In the Bookstore2', 'Going to the Beach', 'At the Zoo1', 'At the Zoo2'), '复述表达', 8, '用 First、Then、Finally 讲讲刚才发生的事。再试试用今天的词 ' + word + ' 另编一句。']];
-}
-// 今天每个系列播第几集：第一次打开当天算好并记下来，这一天里不再变
-function seriesEp(it, dayN, match = -1) {
-  const day = pstore.get('series-day', {});
-  if (day.d !== todayIso()) { day.d = todayIso(); day.eps = {}; }
-  if (!usable(media(it).episodes[day.eps[it.n]])) {
-    const m = media(it), p = progress[it.n];
-    let ep = match >= 0 ? match : Math.floor((dayN - 1) / 2);
-    if (p) {
-      const e = m.episodes[p.ep], left = e && e.duration ? e.duration - p.t : 0;
-      ep = left > 20 ? p.ep : match >= 0 && match !== p.ep ? match : p.ep + 1;      // 上次没看完就接着这集，看完了就下一集
-    }
-    ep %= m.episodes.length;
-    while (!usable(m.episodes[ep])) ep = (ep + 1) % m.episodes.length;
-    day.eps[it.n] = ep;
-    pstore.set('series-day', day);
-  }
-  return day.eps[it.n];
-}
-// 手编课程优先。普通周跨系列选同主题，缺资源时保留任务类型与学习目标。
+// 手编课、主题推荐和复习共用同一份合龄短片库。
 const pools = new Map();
-function selectLesson(source, label, week, pos) {
-  const base = ITEMS.find(i => i.n === (source.n || source));
-  const theme = aliases[week.theme] || week.theme;
-  const named = source.t && media(base)?.episodes.findIndex(e => usable(e) && e.title.includes(source.t));
-  if (named >= 0 && source.t) {
-    if (!week.generic) return [base,named,true];
-    const eps = media(base).episodes;
-    const matches = eps.flatMap((e,i) => usable(e) && e.tags.topics.includes(theme) ? [i] : []);
-    const ep = matches[pos.d] ?? named;
-    return [base,ep,eps[ep].tags.topics.includes(theme)];
-  }
-  if (!week.generic && !source.t && media(base)) {
-    const ep = seriesEp(base,pos.dayN);
-    return [base,ep,media(base).episodes[ep].tags.topics.includes(theme)];
-  }
-  const st = months < 18 ? stageFor(months) : planStage();
-  const phonics = label === '自然拼读';
-  const fits = it => it.t === base.t && it.s.includes(st) && !it.warn && it.lv <= base.lv
-    && (!phonics || ['Alphablocks','LeapFrog Letter Factory','WordWorld','Super Why!'].includes(it.n));
-  const key = [st,base.t,base.lv,theme,phonics].join('/');
-  if (!pools.has(key)) {
-    const hits = [];
+function candidates(type, min, phonics) {
+  const id = [months,planStage(),type,min,phonics].join('/');
+  if (!pools.has(id)) {
+    const list = [];
     for (const it of ITEMS) {
-      if (!fits(it)) continue;
-      media(it)?.episodes.forEach((e,i) => {
-        if (usable(e) && e.duration <= 600 && e.tags.topics.includes(theme)) hits.push([it,i]);
+      if (it.warn || it.t !== type || !it.s.includes(stageFor(months))) continue;
+      const [lo,hi] = it.age.split('–').map(n => parseFloat(n) * (it.age.endsWith('个月') ? 1 : 12));
+      if (!(months >= lo && months < hi) || (phonics && it.n !== 'Alphablocks')) continue;
+      media(it)?.episodes.forEach((e,ep) => {
+        if (usable(e) && e.duration >= 20 && e.duration <= min * 60) list.push({it,ep,e,key:JSON.stringify([planStage(),it.n,e.bvid,e.page || 1])});
       });
     }
-    pools.set(key,hits);
+    pools.set(id,list);
   }
-  const hits = pools.get(key);
-  const hit = hits.length > 2 || pos.d < hits.length ? hits[(pos.d + week.round) % hits.length] : null;
-  const it = hit?.[0] || (media(base) && base) || ITEMS.find(i => fits(i) && media(i));
-  if (!it) return [];
-  const ep = seriesEp(it,pos.dayN,hit?.[1]);
-  return [it,ep,media(it).episodes[ep].tags.topics.includes(theme)];
+  return pools.get(id);
 }
 function todayTasks() {
-  const pos = planPos();
-  const locked = weekLocked(pos.w);
+  const pos = planPos(), locked = weekLocked(pos.w);
   const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
-  const word = week.words[pos.d % week.words.length];
-  const tasks = dailyMix(pos, week).map(([source, label, min, tip, name], k) => {
-    if (source === 'find') {
-      const key = JSON.stringify([planStage(), label, name]);
-      return { k, key, t: 'game', label, min, tip, name, reason: week.theme };
+  const theme = aliases[week.theme] || week.theme;
+  const log = pstore.get('practice-log', {});
+  const past = Array.from({length:7}, (_,i) => (log[dkey(addDays(midnight(),-i-1))] || []).filter(v => v.stage === planStage()));
+  const recent = past.slice(0,2).flat(), last = past.flat();
+  const misses = last.flatMap(v => v.misses || []), tries = last.flatMap(v => v.words || []);
+  // 答错较多时增加复习，连续两轮表现稳定后再提高难度。
+  const easy = misses.length > tries.length / 3;
+  const ready = tries.length >= 10 && misses.length <= tries.length / 10;
+  const review = pos.d === 0 || (easy ? pos.d % 2 === 1 : !ready && pos.d === 4);
+  const retry = (review || pos.d === 1) && misses.find(w => week.words.includes(w) && !recent.some(v => v.word === w));
+  const word = retry || week.words[pos.d % week.words.length];
+  const game = (months >= 18 && months < 36) || (months >= 48 && months < 60);
+  const phonics = months >= 48 && months < 60;
+  const slots = [
+    months < 36 ? ['song','主题儿歌',months < 12 ? 3 : 5] : ['video',phonics ? '自然拼读' : months < 48 ? '情景动画' : '听力理解',months < 60 ? 7 : 9],
+    months >= 24 && months < 36 ? ['video','动画',6] : ['book',months < 24 ? '绘本指认' : '英文共读',months < 12 ? 3 : months < 24 ? 5 : 8],
+    game ? ['game',months < 48 ? '听音辨物' : '单词游戏',5] : ['play',months >= 60 ? '复述表达' : months >= 36 ? '亲子对话' : '亲子互动',months < 12 ? 3 : 5]
+  ];
+  const tasks = slots.map(([t,label,min],k) => {
+    const tip = [months < 12 ? '大人听后轻声哼唱，宝宝不用看屏幕。' : phonics ? '找一找相同的开头音。' : '听一段，停下来模仿声音。',
+      months < 18 ? '大人先听，再指给宝宝看。' : '看图猜猜下一步会发生什么。',
+      months < 36 ? '大人示范，等宝宝用动作回应。' : months < 60 ? '轮流提问和回答，再交换角色。' : '用 First、Then、Finally 复述故事。'][k] + '今天试着说 “' + word + '”。';
+    const base = {k,t,label,min,tip,reason:week.theme};
+    const local = name => ({...base,name,key:JSON.stringify([planStage(),label,week.theme,word,pos.d])});
+    if (game && k === 2) return local('听一听，找一找');
+    const fixed = week[t] || [];
+    const list = candidates(t,min,phonics && !k);
+    let choices = [], score = -Infinity;
+    for (const {it,ep,e,key} of list) {
+      const rank = fixed.findIndex(x => x === it.n || (x.n === it.n && e.title.includes(x.t)));
+      const hit = e.tags.topics.includes(theme);
+      const seen = v => v.key === key;
+      const priority = (rank >= 0 ? 100 - (rank + fixed.length - pos.d % fixed.length) % fixed.length : 0)
+        + (hit ? 30 : 0) - (recent.some(seen) ? 20 : 0)
+        + (review && past[6].some(seen) ? 10 : 0) + (last.some(v => v.series === it.n) ? 1 : 0)
+        + (easy ? -2 : ready ? 2 : 0) * Number(it.lv.slice(1));
+      if (priority > score) { score = priority; choices = []; }
+      if (priority === score) choices.push({it,ep,key,hit,rank});
     }
-    const [it, ep, aligned] = selectLesson(source, label, week, pos);
-    if (!it) return {k, key:JSON.stringify([planStage(),label,'cards']), t:'game', label, min, name:'本周词卡练习', reason:'原资源不可用'};
+    const best = choices[(pos.dayN - 1) % choices.length];
+    // 只有一本合适的绘本时，隔天换成站内点读。
+    const alternate = t === 'book' && !fixed.length && choices.length === 1 && pos.d % 2;
+    if (!best || alternate || (!best.hit && best.rank < 0 && (t === 'play' || t === 'book'))) {
+      const name = (k === 2 ? '轮流说' : '看图读') + ' · ' + week.theme;
+      return {...local(name), label:k === 2 ? label : '点读故事', min:3};
+    }
+    const {it,ep,key,hit,rank} = best;
     const eps = media(it).episodes;
-    if (it.n !== (source.n || source)) tip = ['跟着节奏拍手。','挑一个画面，和孩子轮流描述。','一起听一小段，挑一句喜欢的话轮流模仿。'][k];
-    if (label === '自然拼读') tip = '先听字母音，再找一找今天这个词的首字母。';
-    tip += [`听完拍手念两遍“${word}”。`, `用图片或动作给孩子演示“${word}”。`,
-      months < 36 ? `再说 “${word}”，等孩子用动作回应。` : `轮流用 “${word}” 说一句话。`][k];
-    name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
+    let name = eps.length > 1 ? cleanEp(eps[ep].title).trim() : it.cn;
     const bare = !/[A-Za-z一-龥]/.test(name) || /^S\d+\s*E\d+/i.test(name) || name.toLowerCase() === it.n.toLowerCase();
     if (bare) name = it.cn;   // 集名只有编号时，就显示系列名
-    const key = JSON.stringify([planStage(), it.n, eps[ep].bvid, eps[ep].page || 1]);
-    const prev = progress[it.n];
-    const resume = prev?.ep === ep && prev.t > 15 && prev.t < eps[ep].duration - 20;
-    const reason = resume ? '继续上次 ' + fmtDur(prev.t) : aligned ? week.theme : '拓展练习';
-    return { k, key, t: it.t, label, min, it, ep, name, reason, source: JSON.stringify(source), from: eps.length > 1 ? `第 ${ep + 1} 集` + (bare ? '' : ' · ' + it.cn) : '', tip };
+    const reason = hit || (rank >= 0 && fixed[rank].t) ? week.theme : '拓展 · ' + eps[ep].tags.goal;
+    return {...base, it, ep, key, name, reason, from:eps.length > 1};
   });
   return Object.assign({}, pos, { week, word, locked, tasks });
 }
@@ -259,8 +215,9 @@ function recordTask(k, T, mode) {
   pstore.set('task-checks', state);
   const history = pstore.get('practice-log', {});
   history[date] = (history[date] || []).filter(v => v.key !== key);
-  history[date].push({key, mode, stage:planStage(), source:T.tasks[k].source});
-  for (const d of Object.keys(history)) if (d < dkey(addDays(midnight(), -13))) delete history[d];
+  history[date].push({key, mode, stage:planStage(), word:T.word, series:T.tasks[k].it?.n,
+    ...(mode === "game" ? {words:G.order, misses:G.misses} : {})});
+  for (const d of Object.keys(history)) if (d < dkey(addDays(midnight(), -59))) delete history[d];
   pstore.set('practice-log', history);
   const done = doneToday(T, state);
   if (done.length > (c[date] || []).length) {
@@ -292,8 +249,8 @@ const stickers = () => pstore.get('stickers', {});
 function awardSticker() {
   const s = stickers(), k = todayIso();
   if (!s[k]) {
-    const T = todayTasks(), ws = T.week.words || [];
-    s[k] = { w: ws.length ? ws[T.d % ws.length] : 'great', c: T.dayN % STK.length };
+    const T = todayTasks();
+    s[k] = { w: T.word || 'great', c: T.dayN % STK.length };
     pstore.set('stickers', s);
   }
   return s[k];
@@ -379,7 +336,7 @@ function todayView() {
         const ok = done.includes(x.k);
         const title = taskTitle(x);
         return `<button class="td-task${ok ? ' ok' : ''}" type="button" data-task="${x.k}" style="--k:${(UCOL[x.t] || UCOL.play)[0]}">
-          <span class="td-thumb${x.it ? '' : ' gm-thumb'}">${x.it ? art(x.it, '', 120) : pic(gw.words[0])}</span>
+          <span class="td-thumb${x.it ? '' : ' gm-thumb'}">${x.it ? art(x.it, '', 120) : pic(WORD_PIC[T.word] ? T.word : gw.words[0])}</span>
           <span class="td-txt"><small>${x.label} · 建议 ${x.min} 分钟</small><b>${esc(title)}</b>
           <small>${ok ? '已完成' : esc(x.reason || T.week.theme)}${x.it && media(x.it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(x.it).episodes[x.ep].duration) : ''}</small></span>
           <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>`;
@@ -412,7 +369,7 @@ function taskPanel(it) {
       ${x.tip ? `<div class="tk-tip"><b>家长怎么陪</b><span>${esc(x.tip)}</span></div>` : ''}
       ${T.week.words && T.week.words.length ? `<div class="tk-words"><b>今天练习 · ${esc(T.word)}</b><div>${T.week.words.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>` : ''}
       ${ok ? '' : `<button class="btn btn-accent tk-done" type="button" data-task-done="${x.k}" data-task-date="${view.date}">${next ? '完成，下一项 · ' + next.label : '完成，今天打卡'}</button>`}
-      <div class="task-tools"><span>建议 ${x.min} 分钟${media(it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(it).episodes[x.ep].duration) : ''}</span>
+      <div class="task-tools"><span>建议 ${x.min} 分钟${it && media(it).episodes[x.ep].duration ? ' · 片长 ' + fmtDur(media(it).episodes[x.ep].duration) : ''}</span>
       </div>
     </section>`;
 }
@@ -423,7 +380,7 @@ function finishTask(k, date) {
     return go({ mode: 'home' });
   }
   if (doneToday(T).includes(k)) return;
-  const all = recordTask(k, T, x.it ? 'media' : 'game');
+  const all = recordTask(k, T, x.it ? 'media' : x.t === 'game' ? 'game' : 'cards');
   if (all) { if (player.item != null) stopPlayer(); navStack = []; return go({ mode: 'done' }, { dir: 'fwd' }); }
   const done = doneToday(T);
   const next = [0, 1, 2].find(i => !done.includes(i));
@@ -436,7 +393,7 @@ function openTask(k, push = true) {
   const game = x.t === 'game';
   if (!x.it && player.item != null) stopPlayer();
   if (game) { newFind(T.word); say(askText(G.order[0])); }
-  go({ mode: game ? 'game' : 'detail', value: game ? 'find' : x.it?.id,
+  go({ mode: game ? 'game' : x.it ? 'detail' : 'lesson', value: game ? 'find' : x.it?.id,
     task: k, taskKey: x.key, date: todayIso(), ep: x.ep }, { push, dir: 'fwd' });
 }
 
@@ -493,6 +450,16 @@ async function shareCard() {
 }
 
 /* ---------- 计划（新版） ---------- */
+function growthReport(history, days) {
+  const rows = Array.from({length:days*2}, (_,i) => history[dkey(addDays(midnight(),-i))] || []);
+  const now = rows.slice(0,days).flat(), before = rows.slice(days).flat();
+  const count = list => new Set(list.flatMap(x => x.words || (x.word ? [x.word] : []))).size;
+  const tries = now.flatMap(x => x.words || []), misses = now.flatMap(x => x.misses || []);
+  return `<div class="tk-tip"><b>近 ${days} 天 · 完成 ${now.length} 项</b>
+    <span>练习词汇 ${count(now)} 个${count(before) ? '，前 ' + days + ' 天 ' + count(before) + ' 个' : ''}</span>
+    ${tries.length ? `<span>游戏首次答对 ${tries.length-misses.length} / ${tries.length}（${Math.round(100*(1-misses.length/tries.length))}%）</span>` : ''}
+    ${misses.length ? '<span>可以再练 ' + esc([...new Set(misses)].slice(0,3).join('、')) + '</span>' : ''}</div>`;
+}
 function planView2() {
   const pos = todayTasks(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
   const pct = Math.min(100, months / 72 * 100), vip = isVip(), wk = ws[pos.w];
@@ -525,9 +492,9 @@ function planView2() {
   </section>
   ${advanced() && planStage() !== stage ? `<p class="pl-adv">英语环境是「${esc(profile.env)}」，计划提前用 ${stageById(planStage()).age} 的内容。可在「我的 → 英语环境」修改。</p>` : ''}
   <section class="pw">
-    <div class="pw-top"><b>本周打卡 ${stt.days} 天</b><span>听了 ${stt.min} 分钟${wk.words && wk.words.length ? ` · ${wk.words.length} 个新词` : ''}</span></div>
+    <div class="pw-top"><b>本周打卡 ${stt.days} 天</b><span>听了 ${stt.min} 分钟${wk.words && wk.words.length ? ` · ${wk.words.length} 个主题词` : ''}</span></div>
     <div class="pw-days">${dots}</div>
-    <div class="task-tools"><span>本周练习</span>${[['media','音视频'],['game','游戏']].map(([mode,label]) => `<span>${label} ${sessions.filter(x=>x.mode === mode).length} 次</span>`).join('')}</div>
+    <div class="task-tools"><span>本周练习</span>${[['media','音视频'],['game','游戏'],['cards','点读']].map(([mode,label]) => `<span>${label} ${sessions.filter(x=>x.mode === mode).length} 次</span>`).join('')}</div>
   </section>
   <section class="pt2" style="--bg:${tbg};--deep:${tdeep}">
     <div class="pt2-h"><span class="pt2-pic">${wkPic(wk)}</span><div><small>第 ${pos.weekN} 周 · ${wk.round || pos.weekN > ws.length ? '主题复习' : '本周主题'}</small><b>${esc(wk.theme)}</b></div></div>
@@ -535,6 +502,13 @@ function planView2() {
     <p>家长重点：${esc(wk.focus)}</p>
     <div class="pt2-acts"><button type="button" data-ch="home">今天的 3 件事 ›</button>${wk.words && wk.words.some(v => WORD_PIC[v]) ? '<button type="button" data-go-game="listen">玩单词卡 ›</button>' : ''}</div>
   </section>
+  <details class="pw">
+    <summary><b>成长报告 · 周报与月报</b></summary>
+    <div class="tk"><b>年度目标 · ${esc(s.age)}</b><p>${esc(s.goal)}</p>
+      ${growthReport(history,7)}${growthReport(history,30)}
+      <small>仅统计本机任务记录。练习词汇按每日目标词和游戏题目去重，代表接触过的词。</small>
+    </div>
+  </details>
   ${covers ? `<section class="sec"><div class="td-sechead"><h2 class="sec-h">接下来</h2><span class="pc-count">共 ${ws.length} 周${ws[0].generic ? ' · 主题轮换' : ''}</span></div><div class="pcs">${covers}</div></section>` : ''}
   <button class="pl-lib" type="button" data-ch="lib"><span>${ic('i-download')}</span><div><b>打印资料</b><small>单词卡、亲子游戏卡、家长指南</small></div><em>›</em></button>
   ${!MEMBERSHIP ? '' : vip ? `<p class="pl-vip">已是成长会员，全部 ${ws.length} 周计划已解锁（到 ${vipInfo().until}）</p>`

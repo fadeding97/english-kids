@@ -1194,7 +1194,7 @@ a.cell2 { text-decoration: none; }
 .td-tasks .art:not(:has(.u-thumb)) .u-ic { inset:22%; width:56%; height:56% }
 .td-tasks .td-txt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25 }
 .td-tasks .td-txt small { color:var(--label-2); white-space: normal; line-height: 1.35 }
-.task-tools { display:flex; justify-content: space-between; align-items: center; font-size:14px; color:var(--label-2) }
+.task-tools { display:flex; flex-wrap:wrap; gap:4px; justify-content: space-between; align-items: center; font-size:14px; color:var(--label-2) }
 @media(max-width:420px) {
   .td-tasks .td-task { padding:10px 8px }
   .td-tasks .td-state { width:27px; height:27px }
@@ -1280,9 +1280,9 @@ a.cell2 { text-decoration: none; }
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=topics1"></script>
+<script src="js/plan-app.js?v=goals1"></script>
 <script src="js/chick-family.js"></script>
-<script src="js/games.js?v=topics1"></script>
+<script src="js/games.js?v=goals1"></script>
 <script>
 
 const LINKS = {
@@ -1346,7 +1346,7 @@ function art(it, extra = '', size = 360) {
     const fs = len <= 6 ? 18 : len <= 11 ? 14 : len <= 18 ? 12 : 10.5;
     return `<div class="art u" style="--u:${UCOL[it.t][hash(it.n) % 2]};--fs:${fs}cqw">
       <span class="u-ic">${ic(icon)}</span>
-      ${m.cover ? `<span class="u-thumb"><img src="${esc(coverUrl(m.cover, Math.min(240, size)))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>` : ''}
+      ${m.cover ? `<span class="u-thumb"><img src="${esc(coverUrl(m.cover, Math.min(240, size)))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode?.remove()"></span>` : ''}
       <span class="u-name">${esc(name)}</span><span class="u-kind">${kind}</span>
       ${extra}
     </div>`;
@@ -2427,6 +2427,7 @@ function render() {
   else if (view.mode === 'lib') html = libView();
   else if (view.mode === 'vip') html = MEMBERSHIP ? vipView() : meView();
   else if (view.mode === 'done') html = doneView();
+  else if (view.mode === "lesson") html = lessonView();
   else if (view.mode === 'game') html = gameView();
   else if (view.mode === 'search') html = searchView();
   else html = detailView();
@@ -2539,7 +2540,7 @@ function setMonths(m) {
   m = Math.max(0, Math.min(84, m));
   const s = stageFor(m);
   if (m === months && s === stage) return;
-  const changedBand = (months < 60) !== (m < 60);
+  const changedBand = [6,30,60,72,84].some(n => (months < n) !== (m < n));
   months = m; store.set('kid-months', String(months));
   if (s === stage && !changedBand) { syncAgeLabels(); return; }   // 同一阶段内只更新文字，不重绘页面
   transition(() => {

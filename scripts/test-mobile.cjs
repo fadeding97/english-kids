@@ -465,6 +465,7 @@ test('听音辨物答完再打卡，刷新后保留', async p => {
   const count = await p.evaluate(() => G.order.length);
   for (let i = 0; i < count; i++) {
     const word = await p.evaluate(() => G.order[G.round]);
+    if (!i) await p.tap('[data-pick]:not([data-pick="' + word + '"])');
     await p.tap('[data-pick="' + word + '"]');
     assert.deepEqual(await done(p), []);
     await p.tap('[data-gnext]');
@@ -472,6 +473,26 @@ test('听音辨物答完再打卡，刷新后保留', async p => {
   assert.deepEqual(await done(p), [2]);
   await p.reload();
   assert.deepEqual(await done(p), [2]);
+  const report = await p.evaluate(() => growthReport(pstore.get('practice-log'),7));
+  assert.match(report, /首次答对 5 \/ 6/);
+  assert.match(report, /可以再练 dog/);
+});
+
+test('点读故事、亲子问答和成长报告', async p => {
+  await changeAge(p, 6);
+  await p.tap('[data-task="1"]');
+  await p.waitForSelector('[data-story]');
+  assert.equal(await p.locator('[data-story]').count(), 3);
+  await finish(p, 1);
+  assert.deepEqual(await done(p), [1]);
+  await changeAge(p, 64);
+  await p.tap('[data-task="2"]');
+  await p.waitForSelector('[data-say]');
+  assert.equal(await p.locator('[data-say]').count(), 3);
+  await finish(p, 2);
+  await p.evaluate(() => go({mode:'plan'}));
+  await p.tap('details.pw summary');
+  assert.match(await p.innerText('details.pw'), /近 30 天 · 完成 2 项/);
 });
 
 test('已下架的系列跳转官方页面，各月龄有三种不同的有效任务', async p => {
@@ -484,7 +505,7 @@ test('已下架的系列跳转官方页面，各月龄有三种不同的有效�
     view = {mode:'home'};
     const tasks = [6,13,20,30,42,50,64].map(m => {
       setMonths(m);
-      return todayTasks().tasks.map(t => t.it ? media(t.it)?.episodes[t.ep] && t.t : t.t === 'game' && t.t).join('/');
+      return todayTasks().tasks.map(t => t.it ? media(t.it)?.episodes[t.ep] && t.t : t.t).join('/');
     });
     return {links, tasks};
   });
