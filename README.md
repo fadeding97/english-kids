@@ -68,12 +68,12 @@ B 站外嵌播放器不提供可靠的播放、暂停或结束通知。连播按
 
 ## 家庭授权登录
 
-Cloudflare Pages 使用 `functions/_middleware.js` 校验全站请求。管理员在仓库根目录用 Node 22.12+ 操作。登录码与原有会员兑换码互不通用。
+Cloudflare Pages 使用 `_worker.js` 校验全站请求。管理员在仓库根目录用 Node 22.12+ 操作。登录码与原有会员兑换码互不通用。
 
 - `node scripts/access.mjs issue preview` 生成供此项目 Pages 预览子域使用的码。
 - `node scripts/access.mjs issue` 生成正式站用码。首次发布正式版前须先签发正式码。
 - 输出为管理编号和随机授权码。只向对应家庭私下发送授权码，妥善保管编号。明文不能从清单恢复。
-- `node scripts/access.mjs revoke 管理编号` 撤销授权。每次签发、撤销后将更新的 access.json 提交到对应分支并部署。部署生效后已撤销的码及其旧 Cookie 均无法请求该版本。历史预览部署保留自己的旧清单，停用旧链接需要在 Pages 删除旧部署。
+- `node scripts/access.mjs revoke 管理编号` 撤销授权。每次签发、撤销后将更新的 _worker.js 提交到对应分支并部署。部署生效后已撤销的码及其旧 Cookie 均无法请求该版本。历史预览部署保留自己的旧清单，停用旧链接需要在 Pages 删除旧部署。
 
 授权码可重复登录。浏览器 Cookie 保存 30 天，退出会清除当前浏览器的登录状态。学习记录仍在本机，授权码不提供用户数据隔离或云同步。
 

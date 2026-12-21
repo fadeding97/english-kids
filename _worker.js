@@ -1,4 +1,9 @@
-import grants from '../access.json' with { type: 'json' };
+const grants = {
+  "406e3b3ec4cf30e2": {
+    "digest": "2f5a42cb4dfc1b5b707151afc67171b52ec54b88bcef1197a5a917785d9eb9da",
+    "preview": true
+  }
+};
 
 async function hash(text) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -12,7 +17,7 @@ function redirect(location, token) {
     'Set-Cookie':cookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token ? 2592000 : 0)}});
 }
 
-export async function onRequest({request, next}) {
+export default { async fetch(request, env) {
   const url = new URL(request.url);
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
   const allowed = async token => {
@@ -38,11 +43,11 @@ export async function onRequest({request, next}) {
     return new Response(null,{status:401,headers});
   }
   if (url.pathname === '/session') return new Response(null,{status:204,headers});
-  const response = await next();
+  const response = await env.ASSETS.fetch(request);
   const result = new Response(response.body,response);
   result.headers.set('Cache-Control','private, no-store');
   return result;
-}
+}};
 
 function login(error) {
   return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
