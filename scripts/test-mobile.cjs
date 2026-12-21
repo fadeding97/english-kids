@@ -514,6 +514,8 @@ test('首页和播放页精简操作，直接完成不虚增播放时长', async
   assert.equal(await p.locator('.offline,[data-dismiss],[data-swap],[data-offline]').count(),0);
   for (const theme of ['light','dark']) {
     await p.evaluate(t => document.documentElement.dataset.theme=t,theme);
+    assert.equal(await p.locator('.tk-tip').evaluate(el => getComputedStyle(el).backgroundColor),
+      await p.locator('#main').evaluate(el => getComputedStyle(el).backgroundColor));
     assert.equal(await p.locator('.tk').evaluate(el=>getComputedStyle(el).backgroundColor),
       theme==='light' ? 'rgb(255, 255, 255)' : 'rgb(44, 42, 39)');
   }
