@@ -41,7 +41,23 @@ try {
   assert.match((await call('/logout',{cookie,value:'logout'})).headers.get('Set-Cookie'),/Max-Age=0/);
   const account = {username:'admin',password};
   assert.equal((await call('/admin')).headers.get('Location'),'/');
-  assert.equal((await call('/',{value:account,host:live})).status,401);
+  const liveLogin = await call('/',{value:account,host:live});
+  assert.equal(liveLogin.status,303);
+  const liveOwner = liveLogin.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await call('/session',{host:live,cookie:liveOwner})).headers.get('X-Role'),'admin');
+  assert.equal((await call('/',{value:account,host:'https://other.example'})).status,403);
+  const issueLive = async id => (await (await call('/issue',{host:live,cookie:liveOwner,value:{id}})).json()).code;
+  const liveCode = await issueLive('');
+  const liveFamily = await call('/',{host:live,value:liveCode});
+  assert.equal(liveFamily.status,303);
+  const liveGuest = liveFamily.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await call('/session',{cookie:liveGuest,host:live})).headers.get('X-Role'),'family');
+  assert.equal((await call('/issue',{host:live,cookie:liveGuest,value:{id:''}})).status,403);
+  assert.equal((await call('/',{value:liveCode})).status,401);
+  for(let i=1;i<=20;i++) {
+    const legacy = await issueLive('P'+String(i).padStart(2,'0'));
+    assert.equal((await call('/',{host:live,value:legacy})).status,303);
+  }
   assert.equal((await call('/issue',{value:{id:''},cookie})).status,403);
   const ownerLogin = await call('/',{value:account});
   const ownerCookie = ownerLogin.headers.get('Set-Cookie').split(';')[0];

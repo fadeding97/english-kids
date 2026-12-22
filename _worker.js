@@ -216,34 +216,37 @@ const curve = {name:'ECDSA',namedCurve:'P-256'};
 const signature = {name:'ECDSA',hash:'SHA-256'};
 const decode = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-const payload = id => new TextEncoder().encode('jiujiu-family-v1/'+id);
+const payload = (id,preview) => new TextEncoder().encode((preview?'jiujiu-family-v1/':'jiujiu-live-v1/')+id);
 
-async function issue(token) {
+async function issue(token,preview) {
   const {iv,box} = grants.owner.issuer;
   const key = await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['unwrapKey']);
   const signer = await crypto.subtle.unwrapKey('pkcs8',decode(box),key,{name:'AES-GCM',iv:decode(iv)},curve,false,['sign']);
   const id = encode(crypto.getRandomValues(new Uint8Array(12)));
-  return 'JJ.'+id+'.'+encode(await crypto.subtle.sign(signature,signer,payload(id)));
+  return 'JJ.'+id+'.'+encode(await crypto.subtle.sign(signature,signer,payload(id,preview)));
 }
 
-async function validFamily(code) {
+async function validFamily(code,preview) {
   if (!grants.owner?.issuer || !/^JJ\.[\w-]{16}\.[\w-]{86}$/.test(code)) return false;
   const [,id,sig] = code.split('.');
   const verifier = await crypto.subtle.importKey('jwk',grants.owner.issuer.publicKey,curve,false,['verify']);
-  return crypto.subtle.verify(signature,verifier,decode(sig),payload(id));
+  return crypto.subtle.verify(signature,verifier,decode(sig),payload(id,preview));
 }
 
 export default { async fetch(request, env) {
   const url = new URL(request.url);
+  const live = url.hostname === 'jiujiu-english.pages.dev';
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
+  if (!live && !preview) return new Response(null,{status:403,headers});
   if (url.pathname === '/admin') return new Response(null,{status:303,headers:{...headers,Location:'/'}});
-  const ownerHost = url.hostname === 'fix-mobile-bugs.jiujiu-english.pages.dev';
+  const ownerHost = live || url.hostname === 'fix-mobile-bugs.jiujiu-english.pages.dev';
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-jiujiu=([a-f0-9]{64}|JJ\.[\w-]{16}\.[\w-]{86})(?:;|$)/)?.[1];
   const owner = async value => ownerHost && !!grants.owner && grants.owner.digest === await hash(value);
   const allowed = async token => {
-    if (token.startsWith('JJ.')) return ownerHost && validFamily(token);
+    if (token.startsWith('JJ.')) return ownerHost && validFamily(token,preview);
     const digest = await hash(token);
-    return Object.entries(grants).some(([id,g]) => (id !== 'owner' || ownerHost) && g.preview === preview && g.digest === digest);
+    return Object.entries(grants).some(([id,g]) => g.digest === digest &&
+      (id === 'owner' || /^P[0-9]{2}$/.test(id) ? ownerHost : g.preview === preview));
   };
   if (request.method === 'POST') {
     if (request.headers.get('Origin') !== url.origin) return new Response(null,{status:403,headers});
@@ -255,7 +258,7 @@ export default { async fetch(request, env) {
       if (!token || !await owner(token)) return new Response(null,{status:403,headers});
       const id = form.get('id');
       if (id && (!/^P[0-9]{2}$/.test(id) || !grants[id])) return new Response(null,{status:404,headers});
-      return Response.json({code:id ? await legacyCode(token,id) : await issue(token)},{headers});
+      return Response.json({code:id ? await legacyCode(token,id) : await issue(token,preview)},{headers});
     }
     if (form.has('username')) {
       if (!ownerHost || !grants.owner || form.get('username') !== 'admin') return login(true,true);
@@ -264,7 +267,7 @@ export default { async fetch(request, env) {
       return login(true,true);
     }
     const raw = (form.get('code') || '').trim();
-    if (ownerHost && await validFamily(raw)) return redirect(url.href,raw);
+    if (ownerHost && await validFamily(raw,preview)) return redirect(url.href,raw);
     const code = raw.replace(/[-\s]/g,'').toUpperCase();
     if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(code || '')) {
       const token = await hash(code);
@@ -316,7 +319,7 @@ ${error&&admin?'<p role="alert">账号或密码错误</p>':''}
 <label for="code">家庭授权码</label>
 <input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
 ${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
-<button>登录并开始练习</button></form><small>家庭登录保留 30 天，学习记录保存在本机。</small></section>`,error);
+<button>登录并开始练习</button></form><small>登录保留 30 天。首次登录请向管理员领取家庭码。老用户请使用原设备和浏览器，保留本机学习记录。</small></section>`,error);
 }
 
 function page(body,error=false) {
