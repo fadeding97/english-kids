@@ -2166,6 +2166,43 @@ const fmtAgo = t => {
 const profile = loadJSON('profile', { name: '', env: '', likes: [] });
 const ENV_OPTS = ['还没有人说', '偶尔说几句', '经常说', '双语家庭'];
 const LIKE_OPTS = ['儿歌', '动画', '绘本', '小动物', '汽车', '躲猫猫', '睡前故事', '唱跳律动'];
+let isOwner = false;
+async function refreshRole() {
+  const res = await fetch('/session',{cache:'no-store'}).catch(()=>null);
+  if (res?.status === 401) return location.reload();
+  const owner = res?.headers.get('X-Role') === 'admin';
+  if (isOwner && !owner) closeSheet(true);
+  if (owner !== isOwner) {
+    isOwner = owner;
+    if (view.mode === 'me') render();
+  }
+}
+async function showFamilyCode(button) {
+  const id = button.dataset.issue === 'old' ? $('familyNumber').value : '';
+  button.disabled = true;
+  try {
+    const r = await fetch('/issue',{method:'POST',body:new URLSearchParams({id})});
+    if (r.status === 403) return refreshRole();
+    if (!r.ok) return toast(id ? '该编号不可用' : '生成失败，请重试');
+    const {code} = await r.json();
+    if (!button.isConnected) return;
+    const sheet = openSheet(`<div class="settings">
+      <div class="set-head"><h3>${id ? '原家庭码 '+id : '已生成家庭授权码'}</h3>
+      <button type="button" class="btn btn-gray" data-dismiss-code>完成</button></div>
+      <p>请先复制保存，再发给家长。${id?'':'关闭后不会再次显示这个新码。'}</p>
+      <textarea aria-label="家庭授权码" readonly rows="5" style="width:100%;padding:12px;margin:12px 0;color:var(--label);background:var(--bg);border-radius:14px;word-break:break-all;font:15px/1.5 monospace"></textarea>
+      <button type="button" class="btn btn-accent" data-copy-code style="width:100%;height:46px">复制授权码</button></div>`);
+    const field = sheet.querySelector('textarea');
+    field.value = code;
+    sheet.querySelector('[data-dismiss-code]').onclick = () => closeSheet(true);
+    sheet.querySelector('[data-copy-code]').onclick = async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(code); b.textContent = '已复制'; }
+      catch { field.focus(); field.select(); b.textContent = '请长按选中文字复制'; }
+    };
+  } catch { toast('网络异常，请重试'); }
+  finally { button.disabled = false; }
+}
 function meView() {
   rollDay();
   const name = profile.name || '宝宝';
@@ -2178,6 +2215,13 @@ function meView() {
       <span class="me-txt"><b>${esc(name)}</b><span>${fmtAge(months)} · 今天已看 ${fmtMin(use.sec)}</span></span>
       <span class="me-edit">编辑${ic('i-right')}</span>
     </button>
+    ${isOwner ? `<p class="group-h">管理员 · 家庭授权</p>
+    <div class="group">
+      <button type="button" class="cell2" data-issue="new"><span>生成授权码</span><b>＋</b></button>
+      <details><summary class="cell2">查看原有家庭码 ›</summary>
+        <div class="cell2"><select id="familyNumber" aria-label="家庭码编号">${Array.from({length:20},(_,i)=>`<option>P${String(i+1).padStart(2,'0')}</option>`).join('')}</select>
+        <button type="button" class="btn btn-gray" data-issue="old">查看</button></div></details>
+    </div>` : ''}
     <p class="group-h">宝宝信息</p>
     <div class="group">
       ${row('月龄', fmtAge(months), 'data-age-pick="1"')}
@@ -2546,6 +2590,7 @@ document.addEventListener('click', e => {
   if (t.dataset.lvMenu) return openLvMenu();
   if (t.dataset.resType) { store.set('res-type', t.dataset.resType); view = { mode: 'type', value: t.dataset.resType }; render(); return; }
   if (t.dataset.openSettings) return openSettings();
+  if (t.dataset.issue) return showFamilyCode(t);
   if (t.dataset.meEdit) return openMeEdit(t.dataset.meEdit);
   if (t.dataset.meHist) return openHistory();
   if (t.dataset.lvpick !== undefined) {
@@ -2633,9 +2678,7 @@ document.addEventListener('input', e => { if (e.target.id === 'mq') onSearch(e.t
 
 // 只允许链接到本站已有专辑。保持家长设置，等用户点播放才加载播放器。
 // 从浏览器历史缓存恢复时，重新核对登录状态。
-window.addEventListener('pageshow', async e => {
-  if (e.persisted && (await fetch('/session').catch(() => null))?.status === 401) location.reload();
-});
+window.addEventListener('pageshow',refreshRole);
 const albumId = new URLSearchParams(location.search).get('album');
 if (albumId && !settings.kid && !settings.elder) {
   // 兼容之前分享的专辑地址，旧编号只用来定位条目，不再请求旧播放器。

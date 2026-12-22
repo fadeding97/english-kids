@@ -102,7 +102,21 @@ const grants = {
       187,
       102,
       5
-    ]
+    ],
+    "issuer": {
+      "iv": "jPNc1RH/BAgq7YG7",
+      "box": "f9GUJ95k8RofjHjIf4sNpfBSqx8EhN0KiorU3NN/0eT0nM6GZ+5JpadtuQPY5ucwkqQ6BRcibV6wLJz+uSKt5jCGraGs1gpF1uKzgQnBuCR2a3taX8x3ZH9p5gXeuy+20OkOTwe98kirLq3OPzLR46qT88z92c88CJaLO4Vb+8OuUJ9g9p7PxrkxI2tTooeDZ6Gd3TWTSm0fXQ==",
+      "publicKey": {
+        "key_ops": [
+          "verify"
+        ],
+        "ext": true,
+        "kty": "EC",
+        "x": "xuy9cGkbSok676CurYpHdEM5I6QmppiDSJlE-LGBO7E",
+        "y": "n0BOflO3D9jwHZ4F68lLrXrLhpr2iygukVCwKuoprhg",
+        "crv": "P-256"
+      }
+    }
   },
   "P01": {
     "digest": "040eb03aa6b0a84dbbc0c4eea2ef2f4b42fed60cdbc8542740ef5b14a83bba76",
@@ -198,14 +212,36 @@ function redirect(location, token, seconds=2592000) {
     'Set-Cookie':cookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token ? seconds : 0)}});
 }
 
+const curve = {name:'ECDSA',namedCurve:'P-256'};
+const signature = {name:'ECDSA',hash:'SHA-256'};
+const decode = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const payload = id => new TextEncoder().encode('jiujiu-family-v1/'+id);
+
+async function issue(token) {
+  const {iv,box} = grants.owner.issuer;
+  const key = await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['unwrapKey']);
+  const signer = await crypto.subtle.unwrapKey('pkcs8',decode(box),key,{name:'AES-GCM',iv:decode(iv)},curve,false,['sign']);
+  const id = encode(crypto.getRandomValues(new Uint8Array(12)));
+  return 'JJ.'+id+'.'+encode(await crypto.subtle.sign(signature,signer,payload(id)));
+}
+
+async function validFamily(code) {
+  if (!grants.owner?.issuer || !/^JJ\.[\w-]{16}\.[\w-]{86}$/.test(code)) return false;
+  const [,id,sig] = code.split('.');
+  const verifier = await crypto.subtle.importKey('jwk',grants.owner.issuer.publicKey,curve,false,['verify']);
+  return crypto.subtle.verify(signature,verifier,decode(sig),payload(id));
+}
+
 export default { async fetch(request, env) {
   const url = new URL(request.url);
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
-  const admin = url.pathname === '/admin';
+  if (url.pathname === '/admin') return new Response(null,{status:303,headers:{...headers,Location:'/'}});
   const ownerHost = url.hostname === 'fix-mobile-bugs.jiujiu-english.pages.dev';
-  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-jiujiu=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-jiujiu=([a-f0-9]{64}|JJ\.[\w-]{16}\.[\w-]{86})(?:;|$)/)?.[1];
   const owner = async value => ownerHost && !!grants.owner && grants.owner.digest === await hash(value);
   const allowed = async token => {
+    if (token.startsWith('JJ.')) return ownerHost && validFamily(token);
     const digest = await hash(token);
     return Object.entries(grants).some(([id,g]) => (id !== 'owner' || ownerHost) && g.preview === preview && g.digest === digest);
   };
@@ -215,15 +251,21 @@ export default { async fetch(request, env) {
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
         Number(request.headers.get('content-length')) > 512) return new Response(null,{status:400,headers});
     const form = new URLSearchParams(await request.text());
-    if (admin) {
+    if (url.pathname === '/issue') {
+      if (!token || !await owner(token)) return new Response(null,{status:403,headers});
       const id = form.get('id');
-      if (id && token && await owner(token)) return panel(token,id);
-      if (!ownerHost || !grants.owner) return login(true,true);
+      if (id && (!/^P[0-9]{2}$/.test(id) || !grants[id])) return new Response(null,{status:404,headers});
+      return Response.json({code:id ? await legacyCode(token,id) : await issue(token)},{headers});
+    }
+    if (form.has('username')) {
+      if (!ownerHost || !grants.owner || form.get('username') !== 'admin') return login(true,true);
       const key = await ownerToken(form.get('password') || '');
-      if (form.get('username') === 'admin' && await owner(key)) return redirect('/admin',key,3600);
+      if (await owner(key)) return redirect('/',key,3600);
       return login(true,true);
     }
-    const code = form.get('code')?.replace(/[-\s]/g,'').toUpperCase();
+    const raw = (form.get('code') || '').trim();
+    if (ownerHost && await validFamily(raw)) return redirect(url.href,raw);
+    const code = raw.replace(/[-\s]/g,'').toUpperCase();
     if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(code || '')) {
       const token = await hash(code);
       if (await allowed(token)) return redirect(url.href,token);
@@ -231,12 +273,12 @@ export default { async fetch(request, env) {
     return login(true);
   }
   if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers});
-  if (admin) return token && await owner(token) ? panel(token) : login(false,true);
   if (!token || !await allowed(token)) {
     if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return login(false);
     return new Response(null,{status:401,headers});
   }
-  if (url.pathname === '/session') return new Response(null,{status:204,headers});
+  if (url.pathname === '/session') return new Response(null,{status:204,headers:{...headers,
+    'X-Role':await owner(token) ? 'admin' : 'family'}});
   const response = await env.ASSETS.fetch(request);
   const result = new Response(response.body,response);
   result.headers.set('Cache-Control','private, no-store');
@@ -250,10 +292,7 @@ async function ownerToken(password) {
   return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-async function panel(token,id) {
-  const ids = Object.keys(grants).filter(x => /^P[0-9]{2}$/.test(x));
-  let result = '';
-  if (ids.includes(id)) {
+async function legacyCode(token,id) {
     // 轮换管理员密码时保留已有家庭码的签发密钥。
     if (grants.owner.box) {
       const {iv,box} = grants.owner;
@@ -263,25 +302,21 @@ async function panel(token,id) {
     const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const bytes = await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(id));
     const code = Array.from(new Uint8Array(bytes).slice(0,16),b => b.toString(16).padStart(2,'0')).join('').toUpperCase();
-    result = `<label>家庭码 ${id} · 长按全选复制<input readonly value="${code.match(/.{4}/g).join('-')}"></label>`;
-  }
-  return page(`<h1>家庭码管理</h1><a href="/">进入啾啾英语</a>
-    <p>仅供验收站使用。每个编号对应固定的码，发放后请记下编号。</p>
-    <form method="post"><label>选择编号<select name="id">${ids.map(x=>`<option ${x===id?'selected':''}>${x}</option>`).join('')}</select></label>
-    <button>查看家庭码</button></form>${result}
-    <form method="post" action="/logout"><button>退出管理员</button></form>`);
+    return code.match(/.{4}/g).join('-');
 }
 
 function login(error,admin=false) {
-  if (admin) return page(`<h1>🐥 管理员登录</h1><form method="post">
-    <label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
-    <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
-    ${error?'<p role="alert">账号或密码错误</p>':''}
-    <button>登录管理后台</button></form><small>登录保留一小时。请勿将管理员密码发给家庭用户。</small>`,error);
-  return page(`<h1>🐥 啾啾英语</h1><form method="post">
-<label for="code">家庭授权码</label><input type="password" id="code" name="code" placeholder="输入或粘贴授权码" autocomplete="current-password" maxlength="80" required>
-${error?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
-<button>登录并开始练习</button></form><small>此浏览器记住登录 30 天。授权码由管理员提供，学习记录保存在本机。</small>`,error);
+  return page(`<h1>🐥 啾啾英语</h1>
+<form method="post">
+<label for="code">家庭授权码</label>
+<input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
+${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
+<button>登录并开始练习</button></form><small>家庭登录保留 30 天，学习记录保存在本机。</small>
+<details ${admin?'open':''}><summary>管理员登录</summary>
+<form method="post"><label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
+<label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+${error&&admin?'<p role="alert">账号或密码错误</p>':''}
+<button>管理员登录</button></form><small>管理员登录保留一小时。</small></details>`,error);
 }
 
 function page(body,error=false) {
@@ -293,7 +328,7 @@ function page(body,error=false) {
 main{width:min(100%,380px);background:white;padding:28px 22px;border-radius:28px;box-shadow:0 6px #52351012}
 h1{margin:0 0 22px;font-size:26px;text-align:center}label{font-weight:700}
 input,button,select{width:100%;font:inherit;border-radius:14px;padding:12px;margin-top:10px}
-input[readonly]{font:13px monospace;padding:10px 3px;user-select:all}input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
+summary{margin-top:20px;border-top:1px solid #eee;padding-top:16px;cursor:pointer;min-height:48px}input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
 small{display:block;margin-top:14px;color:#706458}p{color:#b81932;margin:8px 0}
 </style><main>${body}</main></html>`,
     {status:error?401:200,headers:{...headers,'Content-Type':'text/html; charset=utf-8',
