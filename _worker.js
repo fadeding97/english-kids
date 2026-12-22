@@ -4,8 +4,105 @@ const grants = {
     "preview": true
   },
   "owner": {
-    "digest": "2c6a82549dfe26a066846cc0be767e53aa63df8269dc7b589b7aca548f2b3f9c",
-    "preview": true
+    "digest": "c2cf1edf64d44e6dfe5f0c427a090a08d9338e42af21b782a3fcda73ac8963b1",
+    "preview": true,
+    "salt": "92c3ff6a0469d978cebe085cb7522f79",
+    "iv": [
+      110,
+      180,
+      56,
+      234,
+      18,
+      67,
+      71,
+      227,
+      172,
+      46,
+      65,
+      117
+    ],
+    "box": [
+      38,
+      90,
+      65,
+      244,
+      1,
+      65,
+      44,
+      79,
+      82,
+      101,
+      62,
+      137,
+      202,
+      208,
+      193,
+      129,
+      183,
+      91,
+      70,
+      179,
+      206,
+      24,
+      200,
+      86,
+      142,
+      100,
+      207,
+      53,
+      231,
+      122,
+      51,
+      101,
+      193,
+      99,
+      176,
+      162,
+      63,
+      23,
+      75,
+      72,
+      112,
+      186,
+      3,
+      8,
+      219,
+      245,
+      183,
+      231,
+      166,
+      26,
+      127,
+      24,
+      232,
+      108,
+      118,
+      138,
+      13,
+      140,
+      129,
+      213,
+      194,
+      101,
+      244,
+      51,
+      37,
+      17,
+      228,
+      88,
+      198,
+      47,
+      248,
+      167,
+      183,
+      63,
+      141,
+      73,
+      175,
+      187,
+      102,
+      5
+    ]
   },
   "P01": {
     "digest": "040eb03aa6b0a84dbbc0c4eea2ef2f4b42fed60cdbc8542740ef5b14a83bba76",
@@ -121,7 +218,8 @@ export default { async fetch(request, env) {
     if (admin) {
       const id = form.get('id');
       if (id && token && await owner(token)) return panel(token,id);
-      const key = await hash(form.get('password') || '');
+      if (!ownerHost || !grants.owner) return login(true,true);
+      const key = await ownerToken(form.get('password') || '');
       if (form.get('username') === 'admin' && await owner(key)) return redirect('/admin',key,3600);
       return login(true,true);
     }
@@ -145,10 +243,23 @@ export default { async fetch(request, env) {
   return result;
 }};
 
+async function ownerToken(password) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(grants.owner.salt),iterations:100000,hash:'SHA-256'},key,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
+}
+
 async function panel(token,id) {
   const ids = Object.keys(grants).filter(x => /^P[0-9]{2}$/.test(x));
   let result = '';
   if (ids.includes(id)) {
+    // 轮换管理员密码时保留已有家庭码的签发密钥。
+    if (grants.owner.box) {
+      const {iv,box} = grants.owner;
+      const wrappingKey = await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt']);
+      token = new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv)},wrappingKey,new Uint8Array(box)));
+    }
     const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const bytes = await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(id));
     const code = Array.from(new Uint8Array(bytes).slice(0,16),b => b.toString(16).padStart(2,'0')).join('').toUpperCase();

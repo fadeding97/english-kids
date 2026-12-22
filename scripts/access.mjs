@@ -1,5 +1,5 @@
 // node scripts/access.mjs issue [preview] 或 node scripts/access.mjs revoke 编号
-import { randomBytes, createHash, createHmac } from 'node:crypto';
+import { randomBytes, createHash, createHmac, pbkdf2Sync } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 const file = new URL('../_worker.js',import.meta.url);
 const source = readFileSync(file,'utf8');
@@ -10,8 +10,9 @@ const [op,arg] = process.argv.slice(2);
 if (op === 'owner' && arg === 'preview') {
   if (grants.owner) throw Error('管理员已存在');
   const password = randomBytes(18).toString('base64url');
-  const token = hash(password);
-  grants.owner = {digest:hash(token),preview:true};
+  const salt = randomBytes(16).toString('hex');
+  const token = pbkdf2Sync(password,salt,100000,32,'sha256').toString('hex');
+  grants.owner = {digest:hash(token),preview:true,salt};
   for (let i=1; i<=20; i++) {
     const id = 'P'+String(i).padStart(2,'0');
     const code = createHmac('sha256',token).update(id).digest('hex').slice(0,32).toUpperCase();
