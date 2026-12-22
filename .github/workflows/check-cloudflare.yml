@@ -9,13 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify preview and prepare email settings
+      - name: Verify preview settings (read only)
         env:
-          RESEND_KEY: ${{ secrets.RESEND_API_KEY }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           python3 - <<'PY'
-          import os, secrets, json, urllib.request
+          import os, json, urllib.request
           token = os.environ['CF_TOKEN']
           if not token:
               print('Waiting for CLOUDFLARE_API_TOKEN')
@@ -41,20 +40,6 @@ jobs:
           print('Verified preview DB and four tables')
           endpoint = base+'/pages/projects/jiujiu-english'
           env = project['deployment_configs']['preview'].get('env_vars') or {}
-          key = os.environ['RESEND_KEY'].strip()
-          if not key.startswith('re_') or len(key)<15 or any(c.isspace() for c in key):
-              raise SystemExit('Missing or malformed Resend secret')
-          assert not env.get('RESEND_API_KEY')
-          assert env['OTP_SECRET']['type']=='secret_text'
-          assert env['MAIL_FROM']['value']=='onboarding@resend.dev'
-          changes = {'RESEND_API_KEY':{'type':'secret_text','value':key},
-                     'EMAIL_AUTH':{'type':'plain_text','value':'1'}}
-          if 'OTP_SECRET' not in env:
-              changes['OTP_SECRET'] = {'type':'secret_text','value':secrets.token_hex(32)}
-          if 'MAIL_FROM' not in env:
-              changes['MAIL_FROM'] = {'type':'plain_text','value':'onboarding@resend.dev'}
-          if changes and env.get('EMAIL_AUTH',{}).get('value')!='1':
-              api(endpoint,{'deployment_configs':{'preview':{'env_vars':changes}}},'PATCH')
           current = api(endpoint)['deployment_configs']['preview']
           assert current['d1_databases']['DB']['id']==db
           configured = current.get('env_vars') or {}
