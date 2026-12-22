@@ -234,59 +234,91 @@ async function validFamily(code,preview) {
 }
 
 // EMAIL_AUTH=1 仅在绑定独立数据库和邮件密钥后开启。
-function emailLogin(message='', email='', admin=false) {
-  const mail = email ? `<p>验证码已发送至 ${email}，10 分钟内有效。</p>
-    <input type="hidden" name="email" value="${email}">
-    <label>邮箱验证码<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-    <button>验证并登录</button><small><a href="/">更换邮箱或重新发送</a></small>`
-    : `<label>家长邮箱<input type="email" name="email" placeholder="请输入常用邮箱" autocomplete="email" required maxlength="254"></label>
-    <button>获取验证码</button><small>首次验证后自动注册。宝宝资料和学习记录将随账号保存。前 7 天体验每日计划，之后仍可自由看视频、玩游戏。在「我的」填写授权码可使用全年计划。</small>`;
+function emailLogin(message='', email='', admin=false, mode='register', verify=false) {
+  const signingIn = mode==='login', reset = mode==='reset';
+  const title = signingIn ? '邮箱密码登录' : reset ? '设置或重置密码' : '注册新账号';
+  const mail = `<input type="hidden" name="auth" value="${mode}">
+    <nav><strong>${title}</strong><a href="/?auth=${signingIn?'register':'login'}">${signingIn?'注册新账号':'已有账号？去登录'}</a></nav>
+    ${verify ? `<small>验证码已发送至 ${email}，10 分钟内有效。</small>
+      <input type="hidden" name="email" autocomplete="username" value="${email}">
+      <label>邮箱验证码<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>`
+    : `<label>家长邮箱<input type="email" name="email" value="${email}" placeholder="请输入常用邮箱" autocomplete="username" required maxlength="254"></label>`}
+    ${verify||signingIn ? `<label>${verify?'设置新密码':'密码'}<input name="pass" type="password" autocomplete="${verify?'new':'current'}-password" placeholder="${verify?'10 至 128 位':'请输入密码'}" minlength="10" maxlength="128" required></label>` : ''}
+    <button>${signingIn?'登录':verify?(reset?'保存新密码并登录':'注册并登录'):'获取验证码'}</button>
+    ${verify ? `<a href="/?auth=${mode}">更换邮箱或重新发送</a>` : signingIn ? '<a href="/?auth=reset">首次设置或忘记密码？</a>' :
+      reset ? '<small>验证原邮箱即可设置密码，授权和学习记录会保留。重设后其他设备需重新登录。</small>' :
+      '<small>验证邮箱并设置密码后，下次可直接用密码登录。前 7 天体验每日计划，之后仍可自由看视频、玩游戏。在「我的」填写授权码可使用全年计划。</small>'}`;
   return login(!!message,admin,mail,message);
 }
 
 async function verifyEmail(env,request,form) {
+  const mode = form.get('auth') || 'register';
+  if (!['register','login','reset'].includes(mode)) return emailLogin('请选择登录方式');
   const email = (form.get('email') || '').trim().toLowerCase();
-  if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) return emailLogin('请输入有效邮箱');
+  if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) return emailLogin('请输入有效邮箱','',false,mode);
+  const show = (message,verify=false)=>emailLogin(message,email,false,mode,verify);
   const db = env.DB, now = Math.floor(Date.now()/1000);
-  const proof = code => hash(env.OTP_SECRET+'|'+email+'|'+code);
-  if (form.has('otp')) {
-    const code = form.get('otp').trim();
-    const row = await db.prepare('UPDATE challenges SET attempts=attempts+1 WHERE email=? AND created>? AND attempts<5 RETURNING proof')
-      .bind(email,now-600).first();
-    if (!row) return emailLogin('验证码已过期或尝试次数过多，请重新获取');
-    if (row.proof !== await proof(code)) return emailLogin('验证码不正确，请重试',email);
-    const used = await db.prepare('DELETE FROM challenges WHERE email=? AND proof=? RETURNING email').bind(email,row.proof).first();
-    if (!used) return emailLogin('验证码已使用，请重新获取');
+  const proof = code => hash(env.OTP_SECRET+'|'+mode+'|'+email+'|'+code);
+  const ip = request.headers.get('CF-Connecting-IP');
+  const limit = async key => (await db.prepare(`INSERT INTO mail_limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET
+    count=CASE WHEN hour=excluded.hour THEN count+1 ELSE 1 END,hour=excluded.hour RETURNING count`)
+    .bind(key,Math.floor(now/3600)).first()).count;
+  if (mode==='login' || form.has('otp')) {
+    const pass = form.get('pass') || '';
+    if (pass.length<10 || pass.length>128) return show('密码长度应为 10 至 128 位',mode!=='login');
+    const key = await hash(env.OTP_SECRET+'|account|'+email);
+    const setup = [];
+    let verifier;
+    if (mode==='login') {
+      if (await limit(await hash(env.OTP_SECRET+'|login|'+ip))>60 || await limit(key)>10)
+        return show('登录尝试过多，请稍后再试或重设密码');
+      const row = await db.prepare('SELECT salt,verifier FROM families f JOIN family_passwords p ON f.id=p.family WHERE email=?').bind(email).first();
+      verifier = await passwordHash(pass,row?.salt || crypto.randomUUID());
+      if (!row || row.verifier!==verifier) return show('邮箱或密码错误。旧账号请先设置密码。');
+    } else {
+      const row = await db.prepare('UPDATE challenges SET attempts=attempts+1 WHERE email=? AND created>? AND attempts<5 RETURNING proof')
+        .bind(email,now-600).first();
+      if (!row) return show('验证码已过期或尝试次数过多，请重新获取');
+      if (row.proof !== await proof(form.get('otp').trim())) return show('验证码不正确，请重试',true);
+      const used = await db.prepare('DELETE FROM challenges WHERE email=? AND proof=? RETURNING email').bind(email,row.proof).first();
+      if (!used) return show('验证码已使用，请重新获取');
+      const existing = await db.prepare('SELECT id,p.family FROM families f LEFT JOIN family_passwords p ON f.id=p.family WHERE email=?').bind(email).first();
+      if (mode==='reset' && !existing) return emailLogin('该邮箱尚未注册，请先注册',email);
+      if (mode==='register' && existing?.family) return emailLogin('该邮箱已注册，请登录或重置密码',email,false,'login');
+      const id = existing?.id || crypto.randomUUID(), salt = crypto.randomUUID();
+      verifier = await passwordHash(pass,salt);
+      if (!existing) setup.push(db.prepare('INSERT INTO families(id,email) VALUES(?,?)').bind(id,email));
+      setup.push(db.prepare('DELETE FROM sessions WHERE family=?').bind(id),
+        db.prepare('INSERT INTO family_passwords VALUES(?,?,?)'+(mode==='reset'?' ON CONFLICT(family) DO UPDATE SET salt=excluded.salt,verifier=excluded.verifier':'')).bind(id,salt,verifier));
+    }
     const token = await hash(crypto.randomUUID());
-    await db.batch([
-      db.prepare('INSERT INTO families(id,email) VALUES(?,?) ON CONFLICT(email) DO NOTHING').bind(crypto.randomUUID(),email),
+    await db.batch([...setup,
+      db.prepare('DELETE FROM mail_limits WHERE ip=?').bind(key),
       db.prepare('INSERT OR IGNORE INTO plan_trials SELECT id,? FROM families WHERE email=? AND grant_id IS NULL').bind(trialDay(),email),
-      db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families WHERE email=?').bind(await hash(token),now+2592000,email),
+      db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families JOIN family_passwords ON family=id WHERE email=? AND verifier=?').bind(await hash(token),now+2592000,email,verifier),
       db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
       db.prepare('DELETE FROM challenges WHERE created<=?').bind(now-600),
       db.prepare('DELETE FROM mail_limits WHERE hour<?').bind(Math.floor(now/3600)-1)
     ]);
-    return redirect('/',token);
+    const result = redirect('/',token);
+    result.headers.append('Set-Cookie','__Host-registered=1; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000');
+    return result;
   }
-  const ip = await hash(env.OTP_SECRET+'|'+request.headers.get('CF-Connecting-IP'));
-  const quota = await db.prepare(`INSERT INTO mail_limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET
-    count=CASE WHEN hour=excluded.hour THEN count+1 ELSE 1 END,hour=excluded.hour RETURNING count`)
-    .bind(ip,Math.floor(now/3600)).first();
-  if (quota.count > 12) return emailLogin('发送次数过多，请稍后再试');
+  if (await limit(await hash(env.OTP_SECRET+'|'+ip))>12) return show('发送次数过多，请稍后再试');
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,'0');
   const sent = await db.prepare(`INSERT INTO challenges VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET
     proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created<=? RETURNING created`)
     .bind(email,await proof(code),now,now-60).first();
-  if (!sent) return emailLogin('请使用上一封邮件中的验证码，60 秒后可以重新发送',email);
+  if (!sent) return show('发送间隔为 60 秒，请使用同一操作的验证码或稍后重新发送',true);
   const response = await fetch('https://api.resend.com/emails',{method:'POST',
     headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:'啾啾英语登录验证码',
+    body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:mode==='reset'?'啾啾英语设置密码验证码':'啾啾英语注册验证码',
       text:'本次验证码为 '+code+'，10 分钟内有效。请勿转发。如非本人操作，请忽略。'})}).catch(()=>null);
   if (!response?.ok) {
     await db.prepare('DELETE FROM challenges WHERE email=? AND created=?').bind(email,now).run();
-    return emailLogin('邮件暂时发送失败，请稍后重试');
+    return show('邮件暂时发送失败，请稍后重试');
   }
-  return emailLogin('',email);
+  return show('',true);
 }
 
 // 免费体验按北京时间自然日计算，不依赖浏览器的计划起点。
@@ -345,7 +377,7 @@ export default { async fetch(request, env) {
     }
     if (accounts && url.pathname === '/sync') return saveFamily(request,env.DB,await familySession(env.DB,token));
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
-        Number(request.headers.get('content-length')) > 512) return new Response(null,{status:400,headers});
+        Number(request.headers.get('content-length')) > 2048) return new Response(null,{status:400,headers});
     const form = new URLSearchParams(await request.text());
     if (url.pathname === '/issue') {
       if (!token || !await owner(token)) return new Response(null,{status:403,headers});
@@ -386,7 +418,12 @@ export default { async fetch(request, env) {
   const isAdmin = !!token && await owner(token);
   const user = accounts && !isAdmin ? await familySession(env.DB,token) : null;
   if (!isAdmin && (accounts ? !user : !token || !await allowed(token))) {
-    if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return accounts ? emailLogin() : login(false);
+    if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') {
+      if (!accounts) return login(false);
+      const mode = url.searchParams.get('auth');
+      const remembered = request.headers.get('Cookie')?.includes('__Host-registered=1');
+      return emailLogin('','',false,['register','login','reset'].includes(mode)?mode:remembered?'login':'register');
+    }
     return new Response(null,{status:401,headers});
   }
   if (user && !user.full && user.started==null) {
@@ -413,10 +450,11 @@ export default { async fetch(request, env) {
   return result;
 }};
 
-async function ownerToken(password) {
+const ownerToken = password => passwordHash(password,grants.owner.salt);
+async function passwordHash(password,salt) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(grants.owner.salt),iterations:100000,hash:'SHA-256'},key,256);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},key,256);
   return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
 }
 
@@ -460,6 +498,7 @@ main,details[open]{display:flex;flex-direction:column}
 details,summary{order:1}
 details[open]~section,details[open] summary span:first-child,details:not([open]) summary span:last-child{display:none}
 summary{display:block;text-align:center;color:#ac2036;margin-top:20px;border-top:1px solid #eee;padding-top:16px;cursor:pointer;min-height:48px}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}section a{display:block;color:#ac2036;padding:10px 0;text-align:center}section label{display:block;margin-top:10px}
 summary::-webkit-details-marker{display:none}
 input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
 small{display:block;margin-top:14px;color:#706458}p{color:#b81932;margin:8px 0}

@@ -47,13 +47,22 @@ function call(path,body,cookie='',extra={}) {
     body:body && (typeof body==='string'?body:new URLSearchParams(body))}),env);
 }
 const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+const pass='test-only-password';
+async function signIn(email) {
+  inbox.delete(email);
+  const result=await call('/',{email,pass,auth:'login'});
+  assert.equal(result.status,303);
+  assert.ok(!inbox.has(email));
+  const key=cookie(result);
+  return {key,h:{'X-Family':(await call('/session',null,key)).headers.get('X-Family')}};
+}
 async function register(email) {
   await call('/',{email});
   const otp=inbox.get(email);
   assert.ok(otp);
-  const result=await call('/',{email,otp});
+  const result=await call('/',{email,pass,otp});
   assert.equal(result.status,303);
-  assert.equal((await call('/',{email,otp})).status,401);
+  assert.equal((await call('/',{email,pass,otp})).status,401);
   const key=cookie(result);
   const session=await call('/session',null,key);
   return {key,h:{'X-Family':session.headers.get('X-Family')}};
@@ -70,7 +79,7 @@ adjust('a@example.invalid',6);
 await access(a.key,'7',200,204);
 adjust('a@example.invalid',7);
 await access(a.key,'8',204,204);
-await access((await register('a@example.invalid')).key,'8',204,204);
+await access((await signIn('a@example.invalid')).key,'8',204,204);
 await access(b.key,'1',200,204);
 assert.notEqual(a.h['X-Family'],b.h['X-Family']);
 assert.equal((await call('/',{code})).status,401);
@@ -89,15 +98,35 @@ assert.equal((await sync(a.key,a.h)).status,409);
 assert.equal((await sync(b.key,a.h)).status,401);
 assert.equal((await call('/logout',{},a.key)).status,303);
 assert.equal((await call('/session',null,a.key)).status,401);
-const again=await register('a@example.invalid');
+const again=await signIn('a@example.invalid');
 assert.deepEqual(again.h,a.h);
 assert.match(await (await call('/',null,again.key)).text(),/"kid-months":"24"/);
 const email='bad@example.invalid';
 await call('/',{email});
-for(let i=0;i<5;i++) assert.equal((await call('/',{email,otp:'wrong'})).status,401);
-assert.equal((await call('/',{email,otp:inbox.get(email)})).status,401);
+for(let i=0;i<5;i++) assert.equal((await call('/',{email,pass,otp:'wrong'})).status,401);
+assert.equal((await call('/',{email,pass,otp:inbox.get(email)})).status,401);
 db.exec("UPDATE challenges SET created=0");
-assert.equal((await call('/',{email,otp:inbox.get(email)})).status,401);
+assert.equal((await call('/',{email,pass,otp:inbox.get(email)})).status,401);
+{
+  const email='a@example.invalid', auth='reset', next='new-test-password';
+  assert.match(await (await call('/',null,'__Host-registered=1')).text(),/name="pass"/);
+  await call('/',{email});
+  assert.equal((await call('/',{email,otp:inbox.get(email),pass:next})).status,401);
+  await signIn(email);
+  await call('/',{email,auth});
+  const otp=inbox.get(email);
+  assert.equal((await call('/',{email,auth,otp,pass:'short'})).status,401);
+  const reset=await call('/',{email,auth,otp,pass:next});
+  assert.equal(reset.status,303);
+  assert.equal((await call('/session',null,again.key)).status,401);
+  assert.equal((await call('/',{email,pass,auth:'login'})).status,401);
+  assert.equal((await call('/',{email,pass:next,auth:'login'})).status,303);
+  assert.match(await (await call('/',null,cookie(reset))).text(),/"kid-months":"24"/);
+  db.prepare('DELETE FROM family_passwords WHERE family=(SELECT id FROM families WHERE email=?)').run(email);
+  await call('/',{email,auth});
+  assert.equal((await call('/',{email,auth,otp:inbox.get(email),pass})).status,303);
+  assert.deepEqual((await signIn(email)).h,a.h);
+}
 console.log('PASS email, OTP, sessions, single-account binding, data isolation, stale write, restore');
 
 if(process.argv.includes('--mobile')) {
@@ -111,7 +140,9 @@ if(process.argv.includes('--mobile')) {
    const headers={...req.headers};
    if(headers.origin===base) headers.origin=origin;
    const r=await worker.fetch(new Request(origin+req.url,{method:req.method,headers,body:chunks.length?Buffer.concat(chunks):undefined}),env);
-   res.writeHead(r.status,Object.fromEntries(r.headers));
+   const outHeaders=Object.fromEntries(r.headers);
+   if (outHeaders['set-cookie']) outHeaders['set-cookie']=r.headers.getSetCookie();
+   res.writeHead(r.status,outHeaders);
    res.end(Buffer.from(await r.arrayBuffer()));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -129,10 +160,14 @@ if(process.argv.includes('--mobile')) {
     await p.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
     await p.goto(base);
     if(old) await p.evaluate(()=>Object.assign(localStorage,{'kid-months':'26',profile:'{"name":"小米","env":"","likes":[]}',settings:'{"pin":"1234","limit":15}',checks:'{"2025-02-01":[0,1,2]}'}));
+    if(!old) await p.tap('a[href="/?auth=login"]');
     await p.fill('[name=email]',email);
-    await p.tap('section button');
-    await p.waitForSelector('[name=otp]');
-    await p.fill('[name=otp]',inbox.get(email));
+    if(old) {
+      await p.tap('section button');
+      await p.waitForSelector('[name=otp]');
+      await p.fill('[name=otp]',inbox.get(email));
+    }
+    await p.fill('[name=pass]',pass);
     await p.tap('section button');
     await p.waitForSelector('.tab[data-ch="me"]');
     await p.tap('.tab[data-ch="me"]');

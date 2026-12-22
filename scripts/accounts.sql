@@ -13,3 +13,7 @@ CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
 CREATE TABLE IF NOT EXISTS plan_trials (
   family TEXT PRIMARY KEY REFERENCES families(id) ON DELETE CASCADE, started INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS family_passwords (
+  family TEXT PRIMARY KEY REFERENCES families(id) ON DELETE CASCADE,
+  salt TEXT NOT NULL, verifier TEXT NOT NULL
+);
