@@ -307,16 +307,16 @@ async function legacyCode(token,id) {
 
 function login(error,admin=false) {
   return page(`<h1>🐥 啾啾英语</h1>
-<form method="post">
-<label for="code">家庭授权码</label>
-<input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
-${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
-<button>登录并开始练习</button></form><small>家庭登录保留 30 天，学习记录保存在本机。</small>
-<details ${admin?'open':''}><summary>管理员登录</summary>
+<details ${admin?'open':''}><summary><span>管理员登录</span><span>切换到家庭登录</span></summary>
 <form method="post"><label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
 <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
 ${error&&admin?'<p role="alert">账号或密码错误</p>':''}
-<button>管理员登录</button></form><small>管理员登录保留一小时。</small></details>`,error);
+<button>管理员登录</button></form><small>管理员登录保留一小时。</small></details>
+<section><form method="post">
+<label for="code">家庭授权码</label>
+<input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
+${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
+<button>登录并开始练习</button></form><small>家庭登录保留 30 天，学习记录保存在本机。</small></section>`,error);
 }
 
 function page(body,error=false) {
@@ -328,7 +328,12 @@ function page(body,error=false) {
 main{width:min(100%,380px);background:white;padding:28px 22px;border-radius:28px;box-shadow:0 6px #52351012}
 h1{margin:0 0 22px;font-size:26px;text-align:center}label{font-weight:700}
 input,button,select{width:100%;font:inherit;border-radius:14px;padding:12px;margin-top:10px}
-summary{margin-top:20px;border-top:1px solid #eee;padding-top:16px;cursor:pointer;min-height:48px}input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
+main,details[open]{display:flex;flex-direction:column}
+details,summary{order:1}
+details[open]~section,details[open] summary span:first-child,details:not([open]) summary span:last-child{display:none}
+summary{display:block;text-align:center;color:#ac2036;margin-top:20px;border-top:1px solid #eee;padding-top:16px;cursor:pointer;min-height:48px}
+summary::-webkit-details-marker{display:none}
+input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
 small{display:block;margin-top:14px;color:#706458}p{color:#b81932;margin:8px 0}
 </style><main>${body}</main></html>`,
     {status:error?401:200,headers:{...headers,'Content-Type':'text/html; charset=utf-8',
