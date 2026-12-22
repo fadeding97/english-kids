@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify preview settings (read only)
+      - name: Prepare preview password storage
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -34,10 +34,11 @@ jobs:
           path = base+'/d1/database/'+db
           if api(path)['name']!='jiujiu-english-preview':
               raise SystemExit('Wrong preview binding')
+          api(path+'/query',{'sql':"CREATE TABLE IF NOT EXISTS family_passwords (family TEXT PRIMARY KEY REFERENCES families(id) ON DELETE CASCADE, salt TEXT NOT NULL, verifier TEXT NOT NULL)"})
           rows = api(path+'/query',{'sql':"SELECT name FROM sqlite_master WHERE type='table'"})[0]['results']
-          if not {'families','sessions','challenges','mail_limits','plan_trials'} <= {r['name'] for r in rows}:
+          if not {'families','sessions','challenges','mail_limits','plan_trials','family_passwords'} <= {r['name'] for r in rows}:
               raise SystemExit('Missing tables')
-          print('Verified preview DB and five tables')
+          print('Verified preview DB and six tables')
           endpoint = base+'/pages/projects/jiujiu-english'
           env = project['deployment_configs']['preview'].get('env_vars') or {}
           current = api(endpoint)['deployment_configs']['preview']
