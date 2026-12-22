@@ -1,4 +1,4 @@
-/* 改版第二、三批：今天（每天 3 件事 + 打卡）、做任务、打卡完成与分享卡、计划（新版）、打印资料、成长会员（兑换码）、老人模式。
+/* 改版第二、三批：今天（每天 3 件事 + 打卡）、做任务、打卡完成与分享卡、计划（新版）、打印资料、老人模式。
    这个文件在主脚本之前加载，只定义函数；用到的主脚本变量（ITEMS、stage、months、settings…）都在调用时才读取。 */
 
 /* ---------- 本地存储 ---------- */
@@ -15,24 +15,20 @@ const todayIso = () => dkey(midnight());
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 const fullAccess = !family || !!family.full;
+const chinaDay = () => Math.floor((Date.now()+8*3600000)/DAY);
+const openedDay = chinaDay();
+const trialNumber = () => family.day + Math.max(0,chinaDay()-openedDay);
+const trialOver = () => !fullAccess && trialNumber()>7;
+function planNotice() {
+  if (!trialOver()) return `<button type="button" class="btn btn-gray" data-bind="1">免费体验 · 第 ${trialNumber()} / 7 天　填写授权码 ›</button>`;
+  return `<section class="td-card"><b>7 天体验已结束</b>
+    <p>视频和游戏一直免费。填写家庭授权码后，可使用全年计划、错词复习和完整成长报告。</p>
+    <button class="btn btn-accent" data-bind="1">去「我的」填写授权码</button>
+    <button class="btn btn-gray" data-ch="res">去乐园自由练习</button></section>`;
+}
 
 /* ---------- 每周计划 ---------- */
 // 13 个主题按四轮练习。保留原来手编的八周，把其余五周补齐。
-const practiceWeeks = [
-  ['小动物', 'dog cat duck cow pig sheep', 'What does the dog say?', '模仿小动物的声音'],
-  ['身体部位', 'head nose eyes mouth toes hands', 'Touch your nose.', '跟着动作指一指'],
-  ['吃饭啦', 'eat milk water apple banana all_done', 'Would you like some milk?', '吃饭时给孩子选择'],
-  ['找颜色', 'red blue yellow green ball color', 'Find something red.', '找找家里同色的物品'],
-  ['出门去', 'car bus go stop tree sun', 'Here comes the bus!', '散步时指认交通工具'],
-  ['睡前时光', 'bath bubbles bed night_night good_night baby', 'Time for bed.', '睡前重复一句晚安'],
-  ['数一数', 'one two three more shoes', 'One, two, three!', '摆好玩具一起数'],
-  ['你好和再见', 'hello bye-bye mommy daddy baby', 'Hello, baby!', '见面时挥挥手'],
-  ['农场的一天', 'cow pig sheep duck bird', 'Where is the sheep?', '在书里找农场动物'],
-  ['水果野餐', 'apple banana water eat more', 'An apple, please.', '假装准备野餐'],
-  ['小球动起来', 'ball hands go stop more', 'Roll the ball to me.', '面对面滚动小球'],
-  ['窗外的世界', 'sun tree bird car blue', 'Look at the bird!', '看看窗外有什么'],
-  ['家人捉迷藏', 'mommy daddy baby eyes hello', 'Where is Daddy?', '遮住脸再出现'],
-];
 const annualPlans = new Map();
 function weeksFor(st) {
   if (annualPlans.has(st)) return annualPlans.get(st);
@@ -52,7 +48,7 @@ function weeksFor(st) {
     ['听懂情景','回答简单问题','分角色对话','用短句讲故事'],
     ['辨认开头音','拼读短词','跟读短句','独立读图并复述']
   ][STAGES.indexOf(s)];
-  const weeks = goals.flatMap((goal, round) => topics.map(w => ({
+  const weeks = (fullAccess ? goals : goals.slice(0,1)).flatMap((goal, round) => topics.map(w => ({
     ...w, round, en: w.en || goal, focus: goal + '。' + w.focus,
   })));
   annualPlans.set(st, weeks);
@@ -71,14 +67,15 @@ function planStart() {
   return ps[st];
 }
 function planPos() {
-  const ws = weeksFor(planStage()), start = planStart();
+  const ws = trialOver() ? [] : weeksFor(planStage());
+  const start = fullAccess ? planStart() : addDays(midnight(),1-trialNumber());
   const today = midnight(), diff = Math.max(0, Math.round((today - start) / DAY));
   // 学完最后一个主题后继续复习，打卡周期和周数仍按实际日期推进。
   const weekN = Math.floor(diff / 7) + 1, d = diff % 7;
-  const w = (weekN - 1) % ws.length;
+  const w = ws.length ? (weekN - 1) % ws.length : 0;
   return { ws, w, weekN, d, dayN: diff + 1, weekStart: addDays(today, -d) };
 }
-const weekLocked = w => w >= PLAN_FREE_WEEKS && !fullAccess;
+
 
 // 集名清理：去掉前面的编号（012. / 0A 1. / 第1季•第12集）和后面的说明（_ Nursery Rhymes、| …）
 const cleanEp = t => {
@@ -109,21 +106,12 @@ function candidates(type, min, phonics) {
   return pools.get(id);
 }
 function todayTasks() {
-  const pos = planPos(), locked = weekLocked(pos.w);
-  const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
+  const pos = planPos(), locked = trialOver();
+  if (locked) return {...pos, locked, tasks:[], week:{words:[], phrases:[], theme:'自由练习'}};
+  const week = pos.ws[pos.w];
   const theme = aliases[week.theme] || week.theme;
-  const log = fullAccess ? pstore.get('practice-log', {}) : {};
-  const likes = fullAccess ? log[todayIso()]?.[0]?.likes || profile.likes || [] : [];
-  const interests = likes.map(x => ({汽车:'出门去',躲猫猫:'家人捉迷藏',睡前故事:'睡前时光',唱跳律动:'小球动起来'})[x] || x);
-  const past = Array.from({length:7}, (_,i) => (log[dkey(addDays(midnight(),-i-1))] || []).filter(v => v.stage === planStage()));
-  const recent = past.slice(0,2).flat(), last = past.flat();
-  const misses = last.flatMap(v => v.misses || []), tries = last.flatMap(v => v.words || []);
-  // 答错较多时增加复习，连续两轮表现稳定后再提高难度。
-  const easy = misses.length > tries.length / 3;
-  const ready = tries.length >= 10 && misses.length <= tries.length / 10;
-  const review = pos.d === 0 || (easy ? pos.d % 2 === 1 : !ready && pos.d === 4);
-  const retry = (review || pos.d === 1) && misses.find(w => week.words.includes(w) && !recent.some(v => v.word === w));
-  const word = retry || week.words[pos.d % week.words.length];
+  const personal = fullAccess ? personalize(pos,week) : null;
+  const word = personal?.retry || week.words[pos.d % week.words.length];
   const game = (months >= 18 && months < 36) || (months >= 48 && months < 60);
   const phonics = months >= 48 && months < 60;
   const slots = [
@@ -144,13 +132,8 @@ function todayTasks() {
     for (const {it,ep,e,key} of list) {
       const rank = fixed.findIndex(x => x === it.n || (x.n === it.n && e.title.includes(x.t)));
       const hit = e.tags.topics.includes(theme);
-      const seen = v => v.key === key;
-      const favorite = interests.length && (e.tags.topics.some(x => interests.includes(x))
-        || (likes.includes('唱跳律动') && /dance|clap|jump|律动/i.test(e.title)));
       const priority = (rank >= 0 ? 100 - (rank + fixed.length - pos.d % fixed.length) % fixed.length : 0)
-        + (hit ? 30 : 0) + (favorite ? 3 : 0) - (recent.some(seen) ? 20 : 0)
-        + (review && past[6].some(seen) ? 10 : 0) + (last.some(v => v.series === it.n) ? 1 : 0)
-        + (easy ? -2 : ready ? 2 : 0) * Number(it.lv.slice(1));
+        + (hit ? 30 : 0) + (personal ? personal.score(it,e,key) : 0);
       if (priority > score) { score = priority; choices = []; }
       if (priority === score) choices.push({it,ep,key,hit,rank});
     }
@@ -182,7 +165,7 @@ function taskChecks(T) {
   const legacy = checks()[date] || [];
   const state = { date, keys: T.tasks.filter(x => legacy.includes(x.k)).map(x => x.key) };
   // 旧版只有序号，首次打开时绑定到当时的计划，切换计划后不可再次套用。
-  if (legacy.length) pstore.set('task-checks', state);
+  if (legacy.length && !T.locked) pstore.set('task-checks', state);
   return state;
 }
 function doneToday(T = todayTasks(), state = taskChecks(T)) {
@@ -292,7 +275,7 @@ function todayView() {
   const nx = T.tasks.find(x => !done.includes(x.k)), hr = now.getHours();
   const hi = hr < 11 ? '早上好' : hr < 18 ? '下午好' : '晚上好';
   const verb = {song:'唱', video:'看', book:'读', play:'练习', game:'玩'};
-  const say = nx ? `${hi}！今天和<b>啾啾</b>一起${verb[nx.t]}<br><b class="mas-hl">${esc(taskTitle(nx))}</b> 吧`
+  const say = T.locked ? '去乐园挑一首儿歌或一个故事吧！' : nx ? `${hi}！今天和<b>啾啾</b>一起${verb[nx.t]}<br><b class="mas-hl">${esc(taskTitle(nx))}</b> 吧`
     : `今天的 3 件事都完成啦！<br>明天啾啾还在这里等你`;
   const wk = weekStickers(T).filter(Boolean).length;
   const star = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>`;
@@ -307,7 +290,8 @@ function todayView() {
       <div class="sky-chick">${chick()}</div>
       <p class="mas-say">${say}</p>
     </section>
-    <section class="td-card fun">
+    ${fullAccess ? '' : planNotice()}
+    ${T.locked ? '' : `<section class="td-card fun">
       <div class="td-top">
         <div><h2 class="sec-h td-title">今天的 3 件事</h2><span class="td-sub">第 ${T.dayN} 天 · 建议 ${T.tasks.reduce((n,x) => n + x.min, 0)} 分钟${st ? ` · 连续 ${st} 天` : ''}</span></div>
         <span class="td-stars" aria-label="完成 ${done.length} / 3">${[0, 1, 2].map(i => star(i < done.length)).join('')}</span>
@@ -322,13 +306,13 @@ function todayView() {
           <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>`;
       }).join('')}
 </div>
-      ${T.locked ? `<button class="td-lock" type="button" data-bind="1">正在自由练习 · 去我的填写授权码 ›</button>` : ''}
     </section>
     <button class="td-phrase" type="button" data-story="${esc(ph[0])}"><span class="td-tag">今天一句</span><strong><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></strong>🔊</button>
     <section class="sec">
       <div class="td-sechead"><h2 class="sec-h">本周计划 · 第 ${T.weekN} 周</h2><button type="button" data-ch="plan">全部计划</button></div>
       <button class="td-week" type="button" data-ch="plan"><span><b>主题：${esc(T.week.theme)}</b><small>${(T.week.round || T.weekN > T.ws.length) && !T.locked ? '主题复习' : esc(T.week.en)}</small></span><em>${ws.days} / 7 天</em></button>
     </section>
+    `}
     ${recent.length ? `<section class="sec">${head('继续观看', { mode: 'me' })}${pagers('recent')}<div class="row sq" id="row-recent">${recent.map(({ it, p }) => {
       const m = media(it), e = m.episodes[p.ep] || m.episodes[0];
       const pct = e.duration ? Math.min(100, Math.round(p.t / e.duration * 100)) : 0;
@@ -435,17 +419,6 @@ async function shareCard() {
 function wordButtons(words) {
   return words.map(w => `<button type="button" class="btn btn-gray" data-${WORD_PIC[w] ? 'say' : 'story'}="${esc(w)}">${esc(w)}</button>`).join('');
 }
-function growthReport(history, days) {
-  const rows = Array.from({length:days*2}, (_,i) => history[dkey(addDays(midnight(),-i))] || []);
-  const now = rows.slice(0,days).flat(), before = rows.slice(days).flat();
-  const count = list => new Set(list.flatMap(x => x.words || (x.word ? [x.word] : []))).size;
-  const tries = now.flatMap(x => x.words || []), misses = now.flatMap(x => x.misses || []);
-  return `<div class="tk-tip"><b>近 ${days} 天 · 完成 ${now.length} 项</b>
-    <span>练习词汇 ${count(now)} 个${count(before) ? '，前 ' + days + ' 天 ' + count(before) + ' 个' : ''}</span>
-    ${tries.length ? `<span>游戏首次答对 ${tries.length-misses.length} / ${tries.length}（${Math.round(100*(1-misses.length/tries.length))}%）</span>` : ''}
-    ${fullAccess && misses.length ? `<span>可以再练 ${esc([...new Set(misses)].slice(0,3).join('、'))}</span>
-      <button class="btn btn-gray" type="button" data-review="${esc([...new Set(misses)].slice(0,6).join('|'))}">复习易错词</button>` : ''}</div>`;
-}
 function planView2() {
   const pos = todayTasks(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
   const wk = pos.week;
@@ -458,11 +431,11 @@ function planView2() {
   const wkPic = w => { const x = (w.words || []).find(v => WORD_PIC[v]); return x ? pic(x) : pic('⭐'); };
   const history = pstore.get('practice-log', {});
   const sessions = Array.from({length:7}, (_,i) => history[dkey(addDays(pos.weekStart,i))] || []).flat();
-  const covers = Array.from({length:8}, (_,offset) => {
+  const covers = !fullAccess ? '' : Array.from({length:8}, (_,offset) => {
     const number = pos.weekN + offset + 1, i = (number - 1) % ws.length, w = ws[i];
-    const lk = weekLocked(i), [bg, deep] = GPAL[i % GPAL.length];
-    return `<button class="pc2${lk ? ' lk' : ''}" type="button" ${lk ? 'data-bind="1"' : 'data-week="' + number + '"'} style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
-      <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span>${lk ? `<span class="pc-lock">${ic('i-lock')}需授权</span>` : ''}</span>
+    const [bg, deep] = GPAL[i % GPAL.length];
+    return `<button class="pc2" type="button" data-week="${number}"  style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
+      <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span></span>
       <small>第 ${number} 周</small><b>${esc(w.theme)}</b></button>`;
   }).join('');
   // 成长小路：6 个阶段一路排开，啾啾站在当前阶段
@@ -482,17 +455,19 @@ function planView2() {
     <div class="pw-days">${dots}</div>
     <div class="task-tools"><span>本周练习</span>${[['media','音视频'],['game','游戏'],['cards','点读']].map(([mode,label]) => `<span>${label} ${sessions.filter(x=>x.mode === mode).length} 次</span>`).join('')}</div>
   </section>
-  <section class="pt2" style="--bg:${tbg};--deep:${tdeep}">
+  ${fullAccess ? '' : planNotice()}
+  ${pos.locked ? '' : `<section class="pt2" style="--bg:${tbg};--deep:${tdeep}">
     <div class="pt2-h"><span class="pt2-pic">${wkPic(wk)}</span><div><small>第 ${pos.weekN} 周 · ${wk.round || pos.weekN > ws.length ? '主题复习' : '本周主题'}</small><b>${esc(wk.theme)}</b></div></div>
     ${wk.words && wk.words.length ? `<div class="pt2-words">${wk.words.map(w => `<span style="background:${(WORD_PIC[w] ? gpal(w) : GPAL[0])[1]}">${esc(w)}</span>`).join('')}</div>` : ''}
     <p>家长重点：${esc(wk.focus)}</p>
     <div class="pt2-acts"><button type="button" data-ch="home">今天的 3 件事 ›</button>${wk.words && wk.words.some(v => WORD_PIC[v]) ? '<button type="button" data-go-game="listen">玩单词卡 ›</button>' : ''}</div>
   </section>
+  `}
   <details class="pw" ${view.report ? 'open' : ''}>
-    <summary><b>成长报告 · 周报与月报</b></summary>
+    <summary><b>成长报告 · ${fullAccess ? '周报与月报' : '本周概览'}</b></summary>
     <div class="tk"><b>年度目标 · ${esc(s.age)}</b><p>${esc(s.goal)}</p>
-      ${growthReport(history,7)}${fullAccess ? growthReport(history,30) : '<button class="btn btn-gray" data-bind="1">填写授权码查看月报和错词</button>'}
-      <small>练习词汇按每日目标词和游戏题目去重，代表接触过的词。</small>
+      ${fullAccess ? growthReport(history,7)+growthReport(history,30) : '<button class="btn btn-gray" data-bind="1">填写授权码查看月报和错词</button>'}
+      ${fullAccess ? '<small>练习词汇按每日目标词和游戏题目去重，代表接触过的词。</small>' : `<p>本周完成 ${sessions.length} 项练习，打卡 ${stt.days} 天</p>`}
     </div>
   </details>
   ${covers ? `<section class="sec"><div class="td-sechead"><h2 class="sec-h">接下来</h2><span class="pc-count">共 ${ws.length} 周${ws[0].generic ? ' · 主题轮换' : ''}</span></div><div class="pcs">${covers}</div></section>` : ''}
@@ -538,12 +513,13 @@ function elderView() {
   const min = Math.round(((useHist()[todayIso()]) || 0) / 60), lim = settings.limit || 0;
   return `<div class="el">
     <div class="el-h"><h1>宝宝的英语时间</h1><button type="button" data-elder-exit="1">${ic('i-lock')}家长</button></div>
-    <button class="el-go" type="button" data-task="${next == null ? 0 : next}">
+    ${T.locked ? '<button class="el-go" data-elder-exit="1">体验已结束，点此返回家长模式</button>' : `<button class="el-go"  type="button" data-task="${next == null ? 0 : next}">
       <span>${ic('i-play')}</span><b>${next == null ? '今天都完成啦，再听一遍' : '开始今天的英语'}</b><small>按一下开始，做完一件接下一件</small></button>
     <div class="el-two">
       <button type="button" data-task="0">${ic('i-music')}<b>${T.tasks[0].label}</b></button>
       <button type="button" data-task="1">${ic('i-book')}<b>${T.tasks[1].label}</b></button>
     </div>
+    `}
     <div class="el-prog"><div><b>今天已听 ${min} 分钟</b>${lim ? `<span>共 ${lim} 分钟</span>` : ''}</div>
       <i><em style="width:${lim ? Math.min(100, min / lim * 100) : Math.min(100, done.length / 3 * 100)}%"></em></i></div>
     <p class="el-note">内容是爸爸妈妈提前设好的${lim ? '，到时间会自动停' : ''}</p>
@@ -560,6 +536,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.closest('.td-card,.el,.pt2,.td-week') && refreshDay()) return toast('新的一天，计划已更新');
   if (t.dataset.week) {
+    if (!fullAccess) return go({mode:'me'});
     const n = Number(t.dataset.week), ws = weeksFor(planStage()), w = ws[(n-1)%ws.length];
     openSheet(`<div class="settings"><div class="set-head"><h3>第 ${n} 周 · ${esc(w.theme)}</h3>
       <button class="btn btn-gray sm" type="button" data-week-close>完成</button></div>

@@ -2,11 +2,11 @@
 const fs = require('node:fs'), assert = require('node:assert/strict');
 global.window = global;
 require('../data/media.js');
-const app = ['data/resources.js','data/unavailable.js','js/catalog.js','data/plan.js','js/plan-app.js']
+const app = ['data/resources.js','data/unavailable.js','js/catalog.js','data/plan.js','data/annual.js','js/plan-app.js']
   .map(f => fs.readFileSync(f,'utf8')).join('\n');
 const storage = new Map();
 const family = null, store = storage;
-eval(app.split('function refreshDay()')[0] + app.slice(app.indexOf('function growthReport'),app.indexOf('function planView2')) + `
+eval(app.split('function refreshDay()')[0] + `
 const stageById = id => STAGES.find(s => s.id === id);
 const stageFor = m => (STAGES.find(s => m >= s.from && m < s.to) || STAGES.at(-1)).id;
 const media = i => MEDIA[i.n], profile = {};

@@ -97,7 +97,8 @@ function accountPanel() {
     <div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
     <button class="cell2" type="button" data-sync><span>云端保存</span><b id="sync-status">${store.status()}</b></button>
     ${family.full ? '<div class="cell2">已授权 · 全部服务可用</div>' :
-      `<form id="bind-code" style="padding:16px">
+      `<div class="cell2">${trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
+      <form id="bind-code"  style="padding:16px">
         <label>家庭授权码<input name="code" required maxlength="160" autocomplete="off" placeholder="粘贴管理员发给你的授权码" style="width:100%;margin:10px 0;padding:12px;color:inherit;background:var(--fill-2);border-radius:12px"></label>
         <button class="btn btn-accent" style="width:100%;min-height:44px">绑定并使用全部服务</button>
         <small role="status">每个码只能绑定一个邮箱，请先核对上方账号。</small>
@@ -115,7 +116,16 @@ if (family) {
     try {
       if (!await store.flush()) { note.textContent='请先完成云端同步';return; }
       const r=await fetch('/bind',{method:'POST',headers:{'X-Family':family.id},body:new URLSearchParams(new FormData(form))});
-      if (r.ok) return location.reload();
+      if (r.ok) {
+        // 保留旧计划进度。已体验过的天数最多抵第一周，等待授权期间不跳课。
+        const starts = pstore.get('plan-start',{});
+        if (!starts[planStage()]) {
+          starts[planStage()] = addDays(midnight(),-Math.min(7,trialNumber()-1));
+          pstore.set('plan-start',starts);
+          await store.flush();
+        }
+        return location.reload();
+      }
       note.textContent=r.status===409?'授权码已绑定其他账号':r.status===401?'请重新登录':'授权码无效，请核对后重试';
     } catch { note.textContent='网络异常，请重试'; }
     finally { button.disabled=false; }

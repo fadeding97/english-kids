@@ -1198,6 +1198,7 @@ a.cell2 { text-decoration: none; }
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
+<script src="data/annual.js"></script>
 <script src="js/plan-app.js?v=email1"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
@@ -2142,6 +2143,7 @@ const LIKE_OPTS = ['儿歌', '动画', '绘本', '小动物', '汽车', '躲猫�
 let isOwner = false;
 async function refreshRole() {
   const res = await fetch('/session',{cache:'no-store'}).catch(()=>null);
+  if (family && res?.ok && res.headers.get('X-Plan') !== String(family.day || 'full')) return location.reload();
   if (res?.status === 401 || (res?.ok && (res.headers.get('X-Family') || '') !== (family?.id || ''))) return location.reload();
   const owner = res?.headers.get('X-Role') === 'admin';
   if (isOwner && !owner) closeSheet(true);

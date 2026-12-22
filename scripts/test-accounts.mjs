@@ -59,12 +59,26 @@ async function register(email) {
   return {key,h:{'X-Family':session.headers.get('X-Family')}};
 }
 const a=await register('a@example.invalid'), b=await register('b@example.invalid');
+const adjust = (email,days)=>db.prepare('UPDATE plan_trials SET started=? WHERE family=(SELECT id FROM families WHERE email=?)').run(Math.floor((Date.now()+28800000)/86400000)-days,email);
+const access=async (key,day,trial,annual)=>{
+  assert.equal((await call('/session',null,key)).headers.get('X-Plan'),day);
+  assert.equal((await call('/data/plan.js',null,key)).status,trial);
+  assert.equal((await call('/data/annual.js',null,key)).status,annual);
+};
+await access(a.key,'1',200,204);
+adjust('a@example.invalid',6);
+await access(a.key,'7',200,204);
+adjust('a@example.invalid',7);
+await access(a.key,'8',204,204);
+await access((await register('a@example.invalid')).key,'8',204,204);
+await access(b.key,'1',200,204);
 assert.notEqual(a.h['X-Family'],b.h['X-Family']);
 assert.equal((await call('/',{code})).status,401);
 assert.equal((await call('/print/animal-cards.html',null,a.key)).status,403);
 assert.equal((await call('/bind',{code},a.key,b.h)).status,401);
 assert.equal((await call('/bind',{code:'bad'},a.key,a.h)).status,400);
 assert.equal((await call('/bind',{code},a.key,a.h)).status,204);
+await access(a.key,'full',200,200);
 assert.equal((await call('/bind',{code},b.key,b.h)).status,409);
 assert.equal((await call('/print/animal-cards.html',null,a.key)).status,200);
 for(const bad of ['{',JSON.stringify({settings:'{"pin":"1234"}'})])
@@ -110,7 +124,7 @@ if(process.argv.includes('--mobile')) {
   async function login(old=false) {
     const p=await browser.newPage({...devices['iPhone 14'],ignoreHTTPSErrors:true,locale:'zh-CN',reducedMotion:'reduce'});
     p.setDefaultTimeout(40000);
-    p.on('pageerror',e=>console.error(e.message));
+    p.on('pageerror',e=>{console.error(e.message);process.exitCode=1;});
     p.on('dialog',d=>d.accept());
     await p.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
     await p.goto(base);
@@ -129,9 +143,27 @@ if(process.argv.includes('--mobile')) {
     const p=await login(true);
     assert.match(await p.innerText('.me-txt'),/小米/);
     await p.waitForFunction(()=>document.querySelector('#sync-status')?.textContent==='已同步');
+    await p.tap('.tab[data-ch="home"]');
+    await p.waitForSelector('.td-task');
+    assert.equal(await p.locator('.td-task').count(),3);
+    await p.tap('.tab[data-ch="plan"]');
+    await p.waitForSelector('.pt2');
+    assert.equal(await p.locator('[data-week]').count(),0);
+    adjust(email,7);
+    await p.reload();
+    await p.waitForSelector('.td-card [data-bind]');
+    assert.equal(await p.locator('.td-task').count(),0);
+    assert.equal(await p.evaluate(()=>gameWords().words.length>0),true);
+    await p.tap('.tab[data-ch="plan"]');
+    await p.waitForSelector('.pw');
+    assert.equal(await p.locator('.pt2').count(),0);
+    await p.tap('.td-card [data-bind]');
     await p.fill('#bind-code input',code);
     await p.tap('#bind-code button');
     await p.waitForSelector('.td-card');
+    await p.waitForSelector('.td-task');
+    assert.equal(await p.evaluate(()=>planPos().ws.length),52);
+    assert.equal(await p.evaluate(()=>planPos().weekN),2);
     const q=await login();
     assert.match(await q.innerText('.me'),/全部服务可用/);
     assert.deepEqual(await q.evaluate(()=>[months,profile.name,settings.limit,settings.pin,checks()['2025-02-01']]),[26,'小米',15,'',[0,1,2]]);

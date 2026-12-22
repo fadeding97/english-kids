@@ -14,7 +14,7 @@ const WORD_PIC = {
   one: ['1️⃣', '', 0], two: ['2️⃣', '', 0], three: ['3️⃣', '', 0], more: ['➕', '', 0], shoes: ['👟', '', 1],
   car: ['🚗', 'beep beep!', 1], bus: ['🚌', '', 1], go: ['🏃', '', 0], stop: ['🛑', '', 0], tree: ['🌳', '', 1], sun: ['☀️', '', 1],
 };
-const GAME_FALLBACK = practiceWeeks[0][1].split(' ');
+const GAME_FALLBACK = 'dog cat duck cow pig sheep'.split(' ');
 // 卡通图：Twemoji（CC-BY 4.0）文件放在 img/tw/，用 scripts/get-twemoji.mjs 下载；所有手机画风一致
 const twCode = e => { const cps = [...e].map(c => c.codePointAt(0).toString(16)); return (cps.includes('200d') ? cps : cps.filter(c => c !== 'fe0f')).join('-'); };
 // 人物类单词（妈妈、爸爸、宝宝、你好、再见、晚安）用原创的「啾啾一家」（js/chick-family.js），其余用 Twemoji
@@ -171,6 +171,7 @@ function gameView() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.review) {
+    if (!fullAccess) return go({mode:'me'});
     const review = b.dataset.review.split('|').filter(w => WORD_PIC[w]);
     if (!review.length) return;
     G.order = [];
@@ -229,6 +230,7 @@ const stories = [
 ];
 function lessonView() {
   const T = todayTasks(), x = T.tasks[view.task];
+  if (!x) return planNotice();
   if (view.practice) return `<section class="tk"><h2>${esc(T.week.theme)} · 图卡练习</h2>
     <p>点图听发音，和孩子一起说。完成后计入点读。</p>
     <div class="gm-cards">${gameWords(T).words.map(w => `<button class="tk-tip" type="button" data-say="${esc(w)}">

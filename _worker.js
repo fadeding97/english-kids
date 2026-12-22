@@ -240,7 +240,7 @@ function emailLogin(message='', email='', admin=false) {
     <label>邮箱验证码<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
     <button>验证并登录</button><small><a href="/">更换邮箱或重新发送</a></small>`
     : `<label>家长邮箱<input type="email" name="email" placeholder="请输入常用邮箱" autocomplete="email" required maxlength="254"></label>
-    <button>获取验证码</button><small>首次验证后自动注册。宝宝资料和学习记录将随账号保存。已有授权码？登录后在「我的」填写。</small>`;
+    <button>获取验证码</button><small>首次验证后自动注册。宝宝资料和学习记录将随账号保存。前 7 天体验每日计划，之后仍可自由看视频、玩游戏。在「我的」填写授权码可使用全年计划。</small>`;
   return login(!!message,admin,mail,message);
 }
 
@@ -260,6 +260,7 @@ async function verifyEmail(env,request,form) {
     const token = await hash(crypto.randomUUID());
     await db.batch([
       db.prepare('INSERT INTO families(id,email) VALUES(?,?) ON CONFLICT(email) DO NOTHING').bind(crypto.randomUUID(),email),
+      db.prepare('INSERT OR IGNORE INTO plan_trials SELECT id,? FROM families WHERE email=? AND grant_id IS NULL').bind(trialDay(),email),
       db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families WHERE email=?').bind(await hash(token),now+2592000,email),
       db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
       db.prepare('DELETE FROM challenges WHERE created<=?').bind(now-600),
@@ -288,9 +289,11 @@ async function verifyEmail(env,request,form) {
   return emailLogin('',email);
 }
 
+// 免费体验按北京时间自然日计算，不依赖浏览器的计划起点。
+const trialDay = () => Math.floor((Date.now()+8*3600000)/86400000);
 async function familySession(db,token) {
   if (!token) return null;
-  return db.prepare(`SELECT f.id,f.email,f.grant_id IS NOT NULL AS full,f.revision FROM families f
+  return db.prepare(`SELECT f.id,f.email,f.grant_id IS NOT NULL AS full,f.revision,t.started FROM families f LEFT JOIN plan_trials t ON t.family=f.id
     JOIN sessions s ON f.id=s.family WHERE s.token=? AND s.expires>?`)
     .bind(await hash(token),Math.floor(Date.now()/1000)).first();
 }
@@ -386,9 +389,17 @@ export default { async fetch(request, env) {
     if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return accounts ? emailLogin() : login(false);
     return new Response(null,{status:401,headers});
   }
+  if (user && !user.full && user.started==null) {
+    await env.DB.prepare('INSERT OR IGNORE INTO plan_trials VALUES(?,?)').bind(user.id,trialDay()).run();
+    user.started = (await env.DB.prepare('SELECT started FROM plan_trials WHERE family=?').bind(user.id).first()).started;
+  }
+  if (user && !user.full) user.day = Math.max(1,trialDay()-user.started+1);
   if (url.pathname === '/session') return new Response(null,{status:204,headers:{...headers,
-    'X-Role':isAdmin ? 'admin' : 'family','X-Family':user?.id || ''}});
-  if (user && !user.full && /\/print\/(animal-cards|play-cards)(\.html)?\/?$/.test(decodeURIComponent(url.pathname)))
+    'X-Role':isAdmin ? 'admin' : 'family','X-Family':user?.id || '', 'X-Plan':user ? String(user.day || 'full') : ''}});
+  const asset = decodeURIComponent(url.pathname).replace(/\/+/g,'/');
+  if (user && !user.full && (asset.endsWith('/annual.js') || (user.day>7 && asset.endsWith('/plan.js'))))
+    return new Response(null,{status:204,headers});
+  if (user && !user.full && /\/print\/(animal-cards|play-cards)(\.html)?\/?$/.test(asset))
     return new Response('请先在「我的」填写家庭授权码',{status:403,headers});
   const response = await env.ASSETS.fetch(request);
   if (user && response.ok && response.headers.get('Content-Type')?.includes('text/html')) {
