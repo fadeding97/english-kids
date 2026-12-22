@@ -648,6 +648,23 @@ test('小屏点读、连续听词与切页停止', async p => {
   assert.deepEqual(await done(p),[]);
 });
 
+test('月龄滚轮保存后资料卡与宝宝信息同步', async p => {
+  await p.tap('.tab[data-ch="me"]');
+  for (const m of [2,3,4,5,6,7]) {
+    await p.tap('.me [data-age-pick]');
+    await p.tap('#wM [data-i="'+m+'"]');
+    await p.tap('[data-age-done]');
+    await p.waitForFunction(m=>localStorage.getItem('kid-months')===String(12+m),m);
+    await p.waitForSelector('.sheet-wrap',{state:'detached'});
+    const expected = '1 岁 '+m+' 个月';
+    assert.ok((await p.innerText('.me [data-age-pick]')).includes(expected));
+    assert.ok((await p.innerText('.me-txt')).includes(expected));
+  }
+  await p.reload();
+  await p.tap('.tab[data-ch="me"]');
+  assert.match(await p.innerText('.me-txt'),/1 岁 7 个月/);
+});
+
 async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
@@ -663,6 +680,7 @@ async function suite(name, engine) {
         if (url.origin === 'https://www.bilibili.com' && frame.respond)
           return route.fulfill({contentType:'text/html', body:'<!doctype html><style>body{margin:0}button{width:100vw;height:100vh}</style><button>播放</button>'});
         if (url.origin + '/' !== site) return route.abort();
+        if (url.pathname === '/session') return route.fulfill({status:204,headers:{'X-Role':'family'}});
         const file = url.pathname === '/' ? '/index.html' : url.pathname;
         return route.fulfill({path: path.join(root, file)});
       });

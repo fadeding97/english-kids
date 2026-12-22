@@ -2460,7 +2460,11 @@ function setMonths(m) {
   if (m === months && s === stage) return;
   const changedBand = [6,30,60,72,84].some(n => (months < n) !== (m < n));
   months = m; store.set('kid-months', String(months));
-  if (s === stage && !changedBand) { syncAgeLabels(); return; }   // 同一阶段内只更新文字，不重绘页面
+  if (s === stage && !changedBand) {
+    if (view.mode === 'me' || view.mode === 'plan') render();
+    else syncAgeLabels();
+    return;
+  }
   transition(() => {
     stage = stageFor(months); rememberStage();   // 用最新月龄，避免连续快速修改时停在旧阶段
     if (view.task != null || view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
@@ -2479,7 +2483,7 @@ function openAgePicker() {
     const y = Math.round($('wY').scrollTop / WH), mo = Math.round($('wM').scrollTop / WH);
     return Math.min(84, y * 12 + mo);
   };
-  const apply = () => { if (done) return; done = true; const m = pickNow(); setTimeout(() => setMonths(m), 260); };
+  const apply = () => { if (done) return; done = true; setMonths(pickNow()); };
   const sheet = openSheet(`<div class="settings age-sheet">
     <div class="set-head"><h3>宝宝月龄</h3><button class="btn btn-accent sm" type="button" data-age-done="1">完成</button></div>
     <div class="wheels"><div class="wheel-hl" aria-hidden="true"></div>${col('wY', 8, '岁')}${col('wM', 12, '个月')}</div>
@@ -2502,7 +2506,7 @@ function openAgePicker() {
   [wY, wM].forEach(w => {
     let raf = 0;
     w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paint(w); hint(); }); }, { passive: true });
-    w.addEventListener('click', e => { const it = e.target.closest('.w-it'); if (it) w.scrollTo({ top: it.dataset.i * WH, behavior: reduceMotion() ? 'instant' : 'smooth' }); });
+    w.addEventListener('click', e => { const it = e.target.closest('.w-it'); if (it) w.scrollTo({ top: it.dataset.i * WH, behavior: 'instant' }); });
     w.addEventListener('keydown', e => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault(); w.scrollBy({ top: e.key === 'ArrowUp' ? -WH : WH, behavior: 'smooth' });
