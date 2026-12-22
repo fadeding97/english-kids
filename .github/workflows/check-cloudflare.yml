@@ -11,6 +11,7 @@ jobs:
     steps:
       - name: Verify preview and prepare email settings
         env:
+          RESEND_KEY: ${{ secrets.RESEND_API_KEY }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           python3 - <<'PY'
@@ -40,7 +41,14 @@ jobs:
           print('Verified preview DB and four tables')
           endpoint = base+'/pages/projects/jiujiu-english'
           env = project['deployment_configs']['preview'].get('env_vars') or {}
-          changes = {}
+          key = os.environ['RESEND_KEY'].strip()
+          if not key.startswith('re_') or len(key)<15 or any(c.isspace() for c in key):
+              raise SystemExit('Missing or malformed Resend secret')
+          assert not env.get('RESEND_API_KEY')
+          assert env['OTP_SECRET']['type']=='secret_text'
+          assert env['MAIL_FROM']['value']=='onboarding@resend.dev'
+          changes = {'RESEND_API_KEY':{'type':'secret_text','value':key},
+                     'EMAIL_AUTH':{'type':'plain_text','value':'1'}}
           if 'OTP_SECRET' not in env:
               changes['OTP_SECRET'] = {'type':'secret_text','value':secrets.token_hex(32)}
           if 'MAIL_FROM' not in env:
