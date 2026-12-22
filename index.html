@@ -512,10 +512,6 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .res-filter button { font-weight: 700; color: var(--label); display: inline-flex; align-items: center; gap: 2px; }
 .res-filter .ico { width: 12px; height: 12px; stroke-width: 2.8; transform: rotate(90deg); }
 .me .cell2 b { font-weight: 400; }
-.me-vip .cell2 { gap: 12px; }
-.vip-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
-.vip-ico .ico { width: 16px; height: 16px; }
-.vip-txt { flex: 1; display: grid; gap: 1px; } .vip-txt b { font-weight: 600 !important; color: var(--label) !important; font-size: 15px !important; text-align: left !important; } .vip-txt small { font-size: 12px; color: var(--label-2); }
 .me-input { border: 0; background: none; font: inherit; font-size: 16px; text-align: right; color: var(--label); min-width: 0; flex: 1; outline: none; }
 .me-check { color: var(--accent); } .me-check .ico { width: 18px; height: 18px; stroke-width: 2.6; }
 
@@ -838,7 +834,6 @@ body.fun .player-bar .icon-btn[aria-pressed="true"] { background: #C8102E; color
 .pl-lib > span .ico { width: 18px; height: 18px; } .pl-lib div { flex: 1; display: grid; gap: 1px; } .pl-lib small { font-size: 13px; color: var(--label-2); } .pl-lib em { font-style: normal; color: var(--label-3); font-size: 18px; }
 .pl-unlock { display: grid; justify-items: center; gap: 2px; padding: 12px; border-radius: 14px; background: var(--label); color: var(--bg); max-width: 640px; }
 .pl-unlock b { font-size: 16px; } .pl-unlock small { font-size: 12px; opacity: .75; }
-.pl-vip { font-size: 13px; color: #26A85A; font-weight: 600; }
 .pl-adv { font-size: 13px; color: #8A4B00; background: #FFF6E5; border-radius: 10px; padding: 8px 10px; }
 .guide-sheet { grid-template-columns: minmax(0, 1fr) !important; padding: 16px; }
 /* 打印资料 */
@@ -846,26 +841,6 @@ body.fun .player-bar .icon-btn[aria-pressed="true"] { background: #C8102E; color
 .lb { display: grid; gap: 6px; text-align: left; color: var(--label); text-decoration: none; }
 .lb-cv { height: 120px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; font-weight: 800; text-align: center; padding: 8px; box-sizing: border-box; }
 .lb b { font-size: 14px; } .lb small { font-size: 12px; font-weight: 700; color: var(--label-2); } .lb small.ok { color: #1E7A3E; }
-/* 成长会员 */
-.vp { display: grid; gap: 16px; max-width: 520px; }
-.vp-on { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: #E3F5E8; color: #1E7A3E; }
-.vp-on > .ico { width: 22px; height: 22px; stroke-width: 3; } .vp-on div { display: grid; gap: 1px; } .vp-on span { font-size: 13px; }
-.vp-perks { display: grid; gap: 12px; }
-.vp-perks > div { display: flex; gap: 12px; align-items: flex-start; }
-.vp-perks > div > span { width: 32px; height: 32px; border-radius: 9px; background: var(--fill-2); display: grid; place-items: center; flex: none; color: var(--accent); }
-.vp-perks .ico { width: 16px; height: 16px; } .vp-perks p { display: grid; gap: 1px; } .vp-perks b { font-size: 15px; } .vp-perks small { font-size: 13px; color: var(--label-2); }
-.vp-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.vp-prices > div { position: relative; display: grid; gap: 2px; padding: 14px; border-radius: 16px; border: 1px solid var(--sep); }
-.vp-prices > div.rec { border: 2px solid var(--accent); }
-.vp-prices em { position: absolute; top: -10px; left: 12px; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 6px; padding: 2px 7px; }
-.vp-prices span { font-size: 14px; font-weight: 600; } .vp-prices b { font-size: 26px; }
-.vp-how { font-size: 13px; color: var(--label-2); line-height: 1.5; }
-.vp-code { display: grid; gap: 6px; } .vp-code label { font-size: 14px; font-weight: 600; }
-.vp-code > div { display: flex; gap: 8px; }
-.vp-code input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--sep); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; background: var(--bg); color: var(--label); letter-spacing: .04em; }
-.vp-code .btn { height: 44px; min-width: 80px; }
-.vp-err { font-size: 13px; color: #D70015; min-height: 18px; }
-.vp-note { font-size: 12px; color: var(--label-2); text-align: center; }
 /* 我的：开关 */
 .sw { width: 50px; height: 30px; border-radius: 15px; background: var(--fill-2); position: relative; flex: none; transition: background .25s ease; }
 .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform var(--t-snappy) var(--spring-snappy); }
@@ -1216,12 +1191,14 @@ a.cell2 { text-decoration: none; }
 
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
+<!--family-data-->
+<script src="js/account.js?v=email1"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=family1"></script>
+<script src="js/plan-app.js?v=email1"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
 <script>
@@ -1238,10 +1215,6 @@ const APP_VERSION = '啾啾英语 · 家庭练习版';
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-};
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const stageFor = m => (STAGES.find(s => m >= s.from && m < s.to) || STAGES[STAGES.length - 1]).id;
 const stageById = id => STAGES.find(s => s.id === id);
@@ -1259,7 +1232,7 @@ let stage = (() => {
 let lvPick = store.get('lv-pick') || '';
 if (lvPick && !LEVELS.some(l => l.id === lvPick)) lvPick = '';
 const rememberStage = () => store.set('stage-pick', JSON.stringify({ id: stage, months }));
-let view = { mode: 'home' };
+let view = { mode: family && !family.full && !store.get('profile') && !store.get('kid-months') ? 'me' : 'home' };
 let navStack = [];
 let bounceTab = null;
 let query = '';
@@ -1335,7 +1308,7 @@ function shelf(key, title, items, more, kind = 'sq') {
 /* ---------- chrome ---------- */
 function curNav() {
   const v = view.mode === 'detail' ? (navStack.find(e => e.view.mode !== 'detail') || { view: { mode: 'home' } }).view : view;
-  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : v.mode === 'vip' ? 'me' : ['done','lesson'].includes(v.mode) ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
+  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : ['done','lesson'].includes(v.mode) ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
 }
 function renderChrome() {
   const cur = curNav();
@@ -1453,7 +1426,7 @@ const epShown = (it, m) => { const cur = Math.max(progress[it.n]?.ep || 0, playe
 function detailView() {
   const it = ITEMS[view.value];
   const back = navStack.length ? navStack[navStack.length - 1].view : { mode: 'home' };
-  const backLabel = settings.elder ? '返回' : back.mode === 'me' ? '我的' : back.mode === 'plan' ? '计划' : back.mode === 'lib' ? '打印资料' : back.mode === 'vip' ? '成长会员' : back.mode === 'home' ? '今天' : back.mode === 'type' ? TYPES[back.value][0] : back.mode === 'tag' ? TAGS[back.value]
+  const backLabel = settings.elder ? '返回' : back.mode === 'me' ? '我的' : back.mode === 'plan' ? '计划' : back.mode === 'lib' ? '打印资料' : back.mode === 'home' ? '今天' : back.mode === 'type' ? TYPES[back.value][0] : back.mode === 'tag' ? TAGS[back.value]
     : back.mode === 'detail' ? ITEMS[back.value].cn : back.mode === 'level' ? back.value + ' ' + lvOf(back.value).name : '搜索';
   const more = ITEMS.filter(i => i.t === it.t && i.id !== it.id && i.s.some(x => it.s.includes(x)));
   const m = media(it);
@@ -2169,7 +2142,7 @@ const LIKE_OPTS = ['儿歌', '动画', '绘本', '小动物', '汽车', '躲猫�
 let isOwner = false;
 async function refreshRole() {
   const res = await fetch('/session',{cache:'no-store'}).catch(()=>null);
-  if (res?.status === 401) return location.reload();
+  if (res?.status === 401 || (res?.ok && (res.headers.get('X-Family') || '') !== (family?.id || ''))) return location.reload();
   const owner = res?.headers.get('X-Role') === 'admin';
   if (isOwner && !owner) closeSheet(true);
   if (owner !== isOwner) {
@@ -2215,6 +2188,7 @@ function meView() {
       <span class="me-txt"><b>${esc(name)}</b><span>${fmtAge(months)} · 今天已看 ${fmtMin(use.sec)}</span></span>
       <span class="me-edit">编辑${ic('i-right')}</span>
     </button>
+    ${accountPanel()}
     ${isOwner ? `<p class="group-h">管理员 · 家庭授权</p>
     <div class="group">
       <button type="button" class="cell2" data-issue="new"><span>生成授权码</span><b>＋</b></button>
@@ -2228,7 +2202,6 @@ function meView() {
       ${row('英语环境', profile.env || '未填写', 'data-me-edit="env"')}
       ${row('宝宝喜欢', profile.likes.length ? profile.likes.join('、') : '未填写', 'data-me-edit="likes"')}
     </div>
-    ${MEMBERSHIP ? `<div class="group me-vip"><button class="cell2" type="button" data-go-vip="1"><span class="vip-ico">${ic('i-star')}</span><span class="vip-txt"><b>成长会员</b><small>${isVip() ? '有效期到 ' + vipInfo().until : '解锁全部计划和资料 · 可用兑换码'}</small></span><b>${isVip() ? '已开通' : ''} ›</b></button></div>` : ''}
     <div class="group">
       <button class="cell2" type="button" data-ch="lib"><span>打印资料</span><b>›</b></button>
       <button class="cell2" type="button" data-elder-toggle="1"><span>老人模式</span><span class="sw${settings.elder ? ' on' : ''}" aria-hidden="true"></span></button>
@@ -2239,7 +2212,7 @@ function meView() {
     </div>
     <form action="/logout" method="post">
       <button class="btn btn-gray" style="width:100%;min-height:44px">退出登录</button>
-      <p class="group-f">退出后本机仍保留学习记录。</p>
+      <p class="group-f">${family?'换设备时请用同一邮箱登录。':'退出后本机仍保留学习记录。'}</p>
     </form>
     <div class="me-about">
       <p>版本 ${APP_VERSION}</p>
@@ -2342,7 +2315,6 @@ function render() {
   else if (view.mode === 'me') html = meView();
   else if (view.mode === 'plan') html = planView2();
   else if (view.mode === 'lib') html = libView();
-  else if (view.mode === 'vip') html = MEMBERSHIP ? vipView() : meView();
   else if (view.mode === 'done') html = doneView();
   else if (view.mode === "lesson") html = lessonView();
   else if (view.mode === 'game') html = gameView();

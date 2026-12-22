@@ -233,8 +233,94 @@ async function validFamily(code,preview) {
   return crypto.subtle.verify(signature,verifier,decode(sig),payload(id,preview));
 }
 
+// EMAIL_AUTH=1 仅在绑定独立数据库和邮件密钥后开启。
+function emailLogin(message='', email='', admin=false) {
+  const mail = email ? `<p>验证码已发送至 ${email}，10 分钟内有效。</p>
+    <input type="hidden" name="email" value="${email}">
+    <label>邮箱验证码<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button>验证并登录</button><small><a href="/">更换邮箱或重新发送</a></small>`
+    : `<label>家长邮箱<input type="email" name="email" placeholder="请输入常用邮箱" autocomplete="email" required maxlength="254"></label>
+    <button>获取验证码</button><small>首次验证后自动注册。宝宝资料和学习记录将随账号保存。已有授权码？登录后在「我的」填写。</small>`;
+  return login(!!message,admin,mail,message);
+}
+
+async function verifyEmail(env,request,form) {
+  const email = (form.get('email') || '').trim().toLowerCase();
+  if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) return emailLogin('请输入有效邮箱');
+  const db = env.DB, now = Math.floor(Date.now()/1000);
+  const proof = code => hash(env.OTP_SECRET+'|'+email+'|'+code);
+  if (form.has('otp')) {
+    const code = form.get('otp').trim();
+    const row = await db.prepare('UPDATE challenges SET attempts=attempts+1 WHERE email=? AND created>? AND attempts<5 RETURNING proof')
+      .bind(email,now-600).first();
+    if (!row) return emailLogin('验证码已过期或尝试次数过多，请重新获取');
+    if (row.proof !== await proof(code)) return emailLogin('验证码不正确，请重试',email);
+    const used = await db.prepare('DELETE FROM challenges WHERE email=? AND proof=? RETURNING email').bind(email,row.proof).first();
+    if (!used) return emailLogin('验证码已使用，请重新获取');
+    const token = await hash(crypto.randomUUID());
+    await db.batch([
+      db.prepare('INSERT INTO families(id,email) VALUES(?,?) ON CONFLICT(email) DO NOTHING').bind(crypto.randomUUID(),email),
+      db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families WHERE email=?').bind(await hash(token),now+2592000,email),
+      db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
+      db.prepare('DELETE FROM challenges WHERE created<=?').bind(now-600),
+      db.prepare('DELETE FROM mail_limits WHERE hour<?').bind(Math.floor(now/3600)-1)
+    ]);
+    return redirect('/',token);
+  }
+  const ip = await hash(env.OTP_SECRET+'|'+request.headers.get('CF-Connecting-IP'));
+  const quota = await db.prepare(`INSERT INTO mail_limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET
+    count=CASE WHEN hour=excluded.hour THEN count+1 ELSE 1 END,hour=excluded.hour RETURNING count`)
+    .bind(ip,Math.floor(now/3600)).first();
+  if (quota.count > 12) return emailLogin('发送次数过多，请稍后再试');
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,'0');
+  const sent = await db.prepare(`INSERT INTO challenges VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET
+    proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created<=? RETURNING created`)
+    .bind(email,await proof(code),now,now-60).first();
+  if (!sent) return emailLogin('请使用上一封邮件中的验证码，60 秒后可以重新发送',email);
+  const response = await fetch('https://api.resend.com/emails',{method:'POST',
+    headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:'啾啾英语登录验证码',
+      text:'本次验证码为 '+code+'，10 分钟内有效。请勿转发。如非本人操作，请忽略。'})}).catch(()=>null);
+  if (!response?.ok) {
+    await db.prepare('DELETE FROM challenges WHERE email=? AND created=?').bind(email,now).run();
+    return emailLogin('邮件暂时发送失败，请稍后重试');
+  }
+  return emailLogin('',email);
+}
+
+async function familySession(db,token) {
+  if (!token) return null;
+  return db.prepare(`SELECT f.id,f.email,f.grant_id IS NOT NULL AS full,f.revision FROM families f
+    JOIN sessions s ON f.id=s.family WHERE s.token=? AND s.expires>?`)
+    .bind(await hash(token),Math.floor(Date.now()/1000)).first();
+}
+
+async function saveFamily(request,db,user) {
+  if (!user || request.headers.get('X-Family')!==user.id) return new Response(null,{status:401,headers});
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length>300000) return new Response(null,{status:413,headers});
+  let data;
+  try {
+    data = JSON.parse(text);
+    if (data?.settings) {
+      const settings = JSON.parse(data.settings);
+      if (!settings || typeof settings!=='object' || Array.isArray(settings) || 'pin' in settings)
+        return new Response(null,{status:400,headers});
+    }
+  } catch { return new Response(null,{status:400,headers}); }
+  if (!data || typeof data!=='object' || Array.isArray(data) || Object.entries(data).some(([k,v])=>
+    !/^(profile|kid-months|lv-pick|res-type|stage-pick|progress|usage|checks|task-checks|practice-log|plan-start|stickers|use-hist|catalog-links-1|series-day|settings)$/.test(k) || typeof v!=='string'))
+    return new Response(null,{status:400,headers});
+  const row = await db.prepare('UPDATE families SET data=?,revision=revision+1 WHERE id=? AND revision=? RETURNING revision')
+    .bind(text,user.id,Number(request.headers.get('X-Revision'))).first();
+  return Response.json(row||{},{status:row?200:409,headers});
+}
+
 export default { async fetch(request, env) {
   const url = new URL(request.url);
+  const accounts = env.EMAIL_AUTH === '1';
+  if (accounts && !(env.DB && env.OTP_SECRET && env.RESEND_API_KEY && env.MAIL_FROM))
+    return new Response('邮箱服务尚未配置，请稍后再试',{status:503,headers});
   const live = url.hostname === 'jiujiu-english.pages.dev';
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
   if (!live && !preview) return new Response(null,{status:403,headers});
@@ -250,7 +336,11 @@ export default { async fetch(request, env) {
   };
   if (request.method === 'POST') {
     if (request.headers.get('Origin') !== url.origin) return new Response(null,{status:403,headers});
-    if (url.pathname === '/logout') return redirect('/','');
+    if (url.pathname === '/logout') {
+      if (accounts && token) await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(await hash(token)).run();
+      return redirect('/','');
+    }
+    if (accounts && url.pathname === '/sync') return saveFamily(request,env.DB,await familySession(env.DB,token));
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
         Number(request.headers.get('content-length')) > 512) return new Response(null,{status:400,headers});
     const form = new URLSearchParams(await request.text());
@@ -261,12 +351,26 @@ export default { async fetch(request, env) {
       return Response.json({code:id ? await legacyCode(token,id) : await issue(token,preview)},{headers});
     }
     if (form.has('username')) {
-      if (!ownerHost || !grants.owner || form.get('username') !== 'admin') return login(true,true);
+      if (!ownerHost || !grants.owner || form.get('username') !== 'admin') return accounts ? emailLogin('账号或密码错误','',true) : login(true,true);
       const key = await ownerToken(form.get('password') || '');
       if (await owner(key)) return redirect('/',key,3600);
-      return login(true,true);
+      return accounts ? emailLogin('账号或密码错误','',true) : login(true,true);
     }
     const raw = (form.get('code') || '').trim();
+    if (accounts) {
+      if (url.pathname !== '/bind') return verifyEmail(env,request,form);
+      const user = await familySession(env.DB,token);
+      if (!user || user.id!==request.headers.get('X-Family')) return new Response(null,{status:401,headers});
+      const normalized = raw.replace(/[-\s]/g,'').toUpperCase();
+      let grant;
+      if (ownerHost && await validFamily(raw,preview)) grant = 'JJ.'+raw.split('.')[1];
+      else if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(normalized) && await allowed(await hash(normalized)))
+        grant = await hash(await hash(normalized));
+      if (!grant) return new Response(null,{status:400,headers});
+      const row = await env.DB.prepare('UPDATE OR IGNORE families SET grant_id=? WHERE id=? AND (grant_id IS NULL OR grant_id=?) RETURNING id')
+        .bind(grant,user.id,grant).first();
+      return new Response(null,{status:row?204:409,headers});
+    }
     if (ownerHost && await validFamily(raw,preview)) return redirect(url.href,raw);
     const code = raw.replace(/[-\s]/g,'').toUpperCase();
     if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(code || '')) {
@@ -276,13 +380,23 @@ export default { async fetch(request, env) {
     return login(true);
   }
   if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers});
-  if (!token || !await allowed(token)) {
-    if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return login(false);
+  const isAdmin = !!token && await owner(token);
+  const user = accounts && !isAdmin ? await familySession(env.DB,token) : null;
+  if (!isAdmin && (accounts ? !user : !token || !await allowed(token))) {
+    if (url.pathname === '/' || url.pathname === '/index.html' || request.headers.get('Sec-Fetch-Mode') === 'navigate') return accounts ? emailLogin() : login(false);
     return new Response(null,{status:401,headers});
   }
   if (url.pathname === '/session') return new Response(null,{status:204,headers:{...headers,
-    'X-Role':await owner(token) ? 'admin' : 'family'}});
+    'X-Role':isAdmin ? 'admin' : 'family','X-Family':user?.id || ''}});
+  if (user && !user.full && /\/print\/(animal-cards|play-cards)(\.html)?\/?$/.test(decodeURIComponent(url.pathname)))
+    return new Response('请先在「我的」填写家庭授权码',{status:403,headers});
   const response = await env.ASSETS.fetch(request);
+  if (user && response.ok && response.headers.get('Content-Type')?.includes('text/html')) {
+    const saved = await env.DB.prepare('SELECT revision,data FROM families WHERE id=?').bind(user.id).first();
+    const info = JSON.stringify({...user,revision:saved.revision,data:JSON.parse(saved.data)}).replaceAll('<','\\u003c');
+    const html = (await response.text()).replace('<!--family-data-->',()=>'<script type="application/json" id="family-data">'+info+'</script>');
+    return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+  }
   const result = new Response(response.body,response);
   result.headers.set('Cache-Control','private, no-store');
   return result;
@@ -308,18 +422,18 @@ async function legacyCode(token,id) {
     return code.match(/.{4}/g).join('-');
 }
 
-function login(error,admin=false) {
+function login(error,admin=false,mail,message) {
   return page(`<h1>🐥 啾啾英语</h1>
 <details ${admin?'open':''}><summary><span>管理员登录</span><span>切换到家庭登录</span></summary>
 <form method="post"><label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
 <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
 ${error&&admin?'<p role="alert">账号或密码错误</p>':''}
 <button>管理员登录</button></form><small>管理员登录保留一小时。</small></details>
-<section><form method="post">
+<section><form method="post">${mail ? ((message&&!admin?'<p role="alert">'+message+'</p>':'')+mail+'</form>') : `
 <label for="code">家庭授权码</label>
 <input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
 ${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
-<button>登录并开始练习</button></form><small>登录保留 30 天。首次登录请向管理员领取家庭码。老用户请使用原设备和浏览器，保留本机学习记录。</small></section>`,error);
+<button>登录并开始练习</button></form><small>登录保留 30 天。首次登录请向管理员领取家庭码。老用户请使用原设备和浏览器，保留本机学习记录。</small>`}</section>`,error);
 }
 
 function page(body,error=false) {

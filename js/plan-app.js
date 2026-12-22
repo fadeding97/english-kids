@@ -3,8 +3,8 @@
 
 /* ---------- 本地存储 ---------- */
 const pstore = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  get(k, d) { try { const v = store.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { store.set(k, JSON.stringify(v)); } catch (e) {} },
 };
 const DAY = 864e5;
 const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
@@ -14,34 +14,7 @@ const dkey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d
 const todayIso = () => dkey(midnight());
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
-/* ---------- 会员（兑换码） ----------
-   兑换码格式：QMY-XXXX-CCCC（年卡）/ QMM-XXXX-CCCC（月卡）。CCCC 是校验位，用 scripts/make-codes.mjs 生成。
-   校验在网页里完成，懂技术的人能破解；起步阶段只用来验证有没有人愿意买。 */
-const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-function codeCheck(s) {
-  let h = 2166136261;
-  for (const c of 'qmkids-2026|' + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
-  let out = '';
-  for (let i = 0; i < 4; i++) { out += CODE_ABC[h % CODE_ABC.length]; h = (Math.floor(h / CODE_ABC.length) ^ (h << 5)) >>> 0; }
-  return out;
-}
-function parseCode(raw) {
-  const c = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const m = c.match(/^QM([YM])([A-Z0-9]{4})([A-Z0-9]{4})$/);
-  if (!m) return null;
-  return codeCheck(m[1] + m[2]) === m[3] ? { type: m[1], code: `QM${m[1]}-${m[2]}-${m[3]}` } : null;
-}
-const vipInfo = () => pstore.get('vip', { until: '' });
-const isVip = () => { if (!MEMBERSHIP) return true; const v = vipInfo(); return !!v.until && v.until >= todayIso(); };
-function redeem(raw) {
-  const r = parseCode(raw);
-  if (!r) return '兑换码不正确，请检查后再试';
-  const v = vipInfo();
-  const base = isVip() ? new Date(v.until + 'T00:00:00').getTime() : midnight();
-  const until = dkey(base + (r.type === 'Y' ? 365 : 31) * DAY);
-  pstore.set('vip', { until, code: r.code });
-  return '';
-}
+const fullAccess = !family || !!family.full;
 
 /* ---------- 每周计划 ---------- */
 // 13 个主题按四轮练习。保留原来手编的八周，把其余五周补齐。
@@ -105,7 +78,7 @@ function planPos() {
   const w = (weekN - 1) % ws.length;
   return { ws, w, weekN, d, dayN: diff + 1, weekStart: addDays(today, -d) };
 }
-const weekLocked = w => w >= PLAN_FREE_WEEKS && !isVip();
+const weekLocked = w => w >= PLAN_FREE_WEEKS && !fullAccess;
 
 // 集名清理：去掉前面的编号（012. / 0A 1. / 第1季•第12集）和后面的说明（_ Nursery Rhymes、| …）
 const cleanEp = t => {
@@ -139,8 +112,8 @@ function todayTasks() {
   const pos = planPos(), locked = weekLocked(pos.w);
   const week = locked ? { ...weeksFor('s2')[0], theme:'自由练习', en:'Free practice', locked:true } : pos.ws[pos.w];
   const theme = aliases[week.theme] || week.theme;
-  const log = pstore.get('practice-log', {});
-  const likes = log[todayIso()]?.[0]?.likes || profile.likes || [];
+  const log = fullAccess ? pstore.get('practice-log', {}) : {};
+  const likes = fullAccess ? log[todayIso()]?.[0]?.likes || profile.likes || [] : [];
   const interests = likes.map(x => ({汽车:'出门去',躲猫猫:'家人捉迷藏',睡前故事:'睡前时光',唱跳律动:'小球动起来'})[x] || x);
   const past = Array.from({length:7}, (_,i) => (log[dkey(addDays(midnight(),-i-1))] || []).filter(v => v.stage === planStage()));
   const recent = past.slice(0,2).flat(), last = past.flat();
@@ -349,7 +322,7 @@ function todayView() {
           <span class="td-state" aria-label="${ok ? '已完成' : '开始'}">${ok ? ic('i-check') : ic('i-play')}</span></button>`;
       }).join('')}
 </div>
-      ${T.locked ? `<button class="td-lock" type="button" data-go-vip="1">第 ${PLAN_FREE_WEEKS + 1} 周起的主题计划是会员内容，现在是自由练习 · 了解会员 ›</button>` : ''}
+      ${T.locked ? `<button class="td-lock" type="button" data-bind="1">正在自由练习 · 去我的填写授权码 ›</button>` : ''}
     </section>
     <button class="td-phrase" type="button" data-story="${esc(ph[0])}"><span class="td-tag">今天一句</span><strong><b>${esc(ph[0])}</b><span>${esc(ph[1])}</span></strong>🔊</button>
     <section class="sec">
@@ -470,12 +443,12 @@ function growthReport(history, days) {
   return `<div class="tk-tip"><b>近 ${days} 天 · 完成 ${now.length} 项</b>
     <span>练习词汇 ${count(now)} 个${count(before) ? '，前 ' + days + ' 天 ' + count(before) + ' 个' : ''}</span>
     ${tries.length ? `<span>游戏首次答对 ${tries.length-misses.length} / ${tries.length}（${Math.round(100*(1-misses.length/tries.length))}%）</span>` : ''}
-    ${misses.length ? `<span>可以再练 ${esc([...new Set(misses)].slice(0,3).join('、'))}</span>
+    ${fullAccess && misses.length ? `<span>可以再练 ${esc([...new Set(misses)].slice(0,3).join('、'))}</span>
       <button class="btn btn-gray" type="button" data-review="${esc([...new Set(misses)].slice(0,6).join('|'))}">复习易错词</button>` : ''}</div>`;
 }
 function planView2() {
   const pos = todayTasks(), ws = pos.ws, stt = weekStats(pos), s = stageById(stage);
-  const vip = isVip(), wk = pos.week;
+  const wk = pos.week;
   const dots = Array.from({ length: 7 }, (_, i) => {
     const t = addDays(pos.weekStart, i), isToday = t === midnight(), ok = dayDone(t);
     const lab = isToday ? '今天' : WEEKDAY[new Date(t).getDay()];
@@ -488,8 +461,8 @@ function planView2() {
   const covers = Array.from({length:8}, (_,offset) => {
     const number = pos.weekN + offset + 1, i = (number - 1) % ws.length, w = ws[i];
     const lk = weekLocked(i), [bg, deep] = GPAL[i % GPAL.length];
-    return `<button class="pc2${lk ? ' lk' : ''}" type="button" ${lk ? 'data-go-vip="1"' : 'data-week="' + number + '"'} style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
-      <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span>${lk ? `<span class="pc-lock">${ic('i-lock')}会员</span>` : ''}</span>
+    return `<button class="pc2${lk ? ' lk' : ''}" type="button" ${lk ? 'data-bind="1"' : 'data-week="' + number + '"'} style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2][i % 4]}deg">
+      <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span>${lk ? `<span class="pc-lock">${ic('i-lock')}需授权</span>` : ''}</span>
       <small>第 ${number} 周</small><b>${esc(w.theme)}</b></button>`;
   }).join('');
   // 成长小路：6 个阶段一路排开，啾啾站在当前阶段
@@ -518,14 +491,13 @@ function planView2() {
   <details class="pw" ${view.report ? 'open' : ''}>
     <summary><b>成长报告 · 周报与月报</b></summary>
     <div class="tk"><b>年度目标 · ${esc(s.age)}</b><p>${esc(s.goal)}</p>
-      ${growthReport(history,7)}${growthReport(history,30)}
-      <small>仅统计本机任务记录。练习词汇按每日目标词和游戏题目去重，代表接触过的词。</small>
+      ${growthReport(history,7)}${fullAccess ? growthReport(history,30) : '<button class="btn btn-gray" data-bind="1">填写授权码查看月报和错词</button>'}
+      <small>练习词汇按每日目标词和游戏题目去重，代表接触过的词。</small>
     </div>
   </details>
   ${covers ? `<section class="sec"><div class="td-sechead"><h2 class="sec-h">接下来</h2><span class="pc-count">共 ${ws.length} 周${ws[0].generic ? ' · 主题轮换' : ''}</span></div><div class="pcs">${covers}</div></section>` : ''}
   <button class="pl-lib" type="button" data-ch="lib"><span>${ic('i-download')}</span><div><b>打印资料</b><small>单词卡、亲子游戏卡、家长指南</small></div><em>›</em></button>
-  ${!MEMBERSHIP ? '' : vip ? `<p class="pl-vip">已是成长会员，全部 ${ws.length} 周计划已解锁（到 ${vipInfo().until}）</p>`
-    : `<button class="pl-unlock" type="button" data-go-vip="1"><b>解锁全部 ${ws.length} 周计划</b><small>前 ${PLAN_FREE_WEEKS} 周免费体验</small></button>`}`;
+`;
 }
 function openGuide() {
   const s = stageById(stage);
@@ -544,38 +516,19 @@ const LIB = [
   { kind: 'game', title: '亲子英语游戏卡', sub: '12 张', cover: 'Play!', bg: '#E3F5E8', fg: '#1E7A3E', free: false, href: 'print/play-cards.html' },
 ];
 function libView() {
-  const f = view.value || 'all', vip = isVip();
+  const f = view.value || 'all';
   const kinds = [['all', '全部'], ['card', '单词卡'], ['game', '游戏卡'], ['guide', '家长指南']];
   const list = LIB.filter(x => f === 'all' || x.kind === f);
   return `${pageHead('打印资料', '打印出来，离开屏幕也能玩')}
   <div class="rseg" role="radiogroup" aria-label="资料类型">${kinds.map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === f}" data-lib="${k}">${l}</button>`).join('')}</div>
   <div class="lib">${list.map(x => {
-    const open = x.free || vip;
-    return `<${open ? `a href="${x.href}" target="_blank" rel="noopener"` : 'button type="button" data-go-vip="1"'} class="lb">
+    const open = x.free || fullAccess;
+    return `<${open ? `a href="${x.href}" target="_blank" rel="noopener"` : 'button type="button" data-bind="1"'} class="lb">
       <span class="lb-cv" style="background:${x.bg};color:${x.fg}">${esc(x.cover)}</span>
       <b>${esc(x.title)} · ${esc(x.sub)}</b>
-      <small class="${open ? 'ok' : ''}">${x.free || !MEMBERSHIP ? '免费下载' : vip ? '会员 · 已解锁' : '会员'}</small></${open ? 'a' : 'button'}>`;
+      <small class="${open ? 'ok' : ''}">${open ? '下载资料' : '需要授权码'}</small></${open ? 'a' : 'button'}>`;
   }).join('')}</div>
-  ${vip ? '' : `<button class="pl-unlock" type="button" data-go-vip="1"><b>会员可下载全部资料</b><small>单词卡、游戏卡、家长指南</small></button>`}`;
-}
-
-/* ---------- 成长会员 ---------- */
-function vipView() {
-  const v = vipInfo(), on = isVip();
-  const perks = [['i-cal', '全部每周计划', '每天 3 件事，跟着月龄自动更新'], ['i-download', '全部打印资料', '单词卡、亲子游戏卡、家长指南'], ['i-star', '后续新功能', '每周成长报告等，开通后自动解锁']];
-  return `${pageHead('成长会员', '视频永远免费。会员解锁的是计划和资料。')}
-  <div class="vp">
-    ${on ? `<div class="vp-on">${ic('i-check')}<div><b>已开通成长会员</b><span>有效期到 ${v.until}</span></div></div>` : ''}
-    <div class="vp-perks">${perks.map(([i, t, d]) => `<div><span>${ic(i)}</span><p><b>${t}</b><small>${d}</small></p></div>`).join('')}</div>
-    <div class="vp-prices"><div class="rec"><em>推荐</em><span>年卡</span><b>¥68</b></div><div><span>月卡</span><b>¥9.9</b></div></div>
-    <p class="vp-how">怎么开通：向我购买兑换码，在下面输入即可。[你的联系方式，待填写]</p>
-    <div class="vp-code">
-      <label for="vipCode">输入兑换码</label>
-      <div><input id="vipCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="QMY-XXXX-XXXX"><button class="btn btn-accent" type="button" data-redeem="1">兑换</button></div>
-      <p class="vp-err" id="vipErr" role="alert"></p>
-    </div>
-    <p class="vp-note">不自动续费 · 兑换码只保存在这台设备上</p>
-  </div>`;
+`;
 }
 
 /* ---------- 老人模式 ---------- */
@@ -624,7 +577,7 @@ document.addEventListener('click', async e => {
   }
   if (t.dataset.share) return shareCard();
   if (t.dataset.stickers) return openStickers();
-  if (t.dataset.goVip) { if (!MEMBERSHIP) return; navStack = []; return go({ mode: 'vip' }); }
+  if (t.dataset.bind) return go({mode:'me'});
   if (t.dataset.guide) return openGuide();
   if (t.dataset.lib) { view = { mode: 'lib', value: t.dataset.lib }; return render(); }
   if (t.dataset.elderExit) return exitElder();
@@ -633,9 +586,5 @@ document.addEventListener('click', async e => {
     if (settings.elder) { toast('已进入老人模式'); navStack = []; return go({ mode: 'home' }); }
     return render();
   }
-  if (t.dataset.redeem) {
-    const err = redeem(document.getElementById('vipCode').value);
-    if (err) { document.getElementById('vipErr').textContent = err; return; }
-    toast('兑换成功，成长会员已开通'); return render();
-  }
+
 });
