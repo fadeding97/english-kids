@@ -356,7 +356,7 @@ export default { async fetch(request, env) {
   const accounts = env.EMAIL_AUTH === '1';
   if (accounts && !(env.DB && env.OTP_SECRET && env.RESEND_API_KEY && env.MAIL_FROM))
     return new Response('邮箱服务尚未配置，请稍后再试',{status:503,headers});
-  const live = url.hostname === 'jiujiu-english.pages.dev';
+  const live = ['jiujiu-english.pages.dev','yokids.cn','www.yokids.cn'].includes(url.hostname);
   const preview = url.hostname.endsWith('.jiujiu-english.pages.dev');
   if (!live && !preview) return new Response(null,{status:403,headers});
   if (url.pathname === '/admin') return new Response(null,{status:303,headers:{...headers,Location:'/'}});
