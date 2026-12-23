@@ -1494,7 +1494,8 @@ const fmtMin = s => s >= 3600 ? `${Math.floor(s / 3600)} 小时 ${Math.round(s %
 const loadJSON = (k, d) => { try { return Object.assign(d, JSON.parse(store.get(k) || '{}')); } catch (e) { return d; } };
 const saveJSON = (k, v) => store.set(k, JSON.stringify(v));
 
-const settings = loadJSON('settings', { limit: 0, pin: '', autoNext: true, waitForSound: false, strict: false, kid: false, listen: 'auto' });
+const settings = loadJSON('settings', { limit: 0, pin: '', autoNext: true, waitForSound: false, strict: false, kid: false });
+if (settings.listen !== 'on') settings.listen = 'off';
 const progress = loadJSON('progress', {});   // 资源名 → { ep, t, at }
 // 旧记录按数组下标保存。删除分集后，保留仍存在的分集位置，失效分集不继承秒数。
 if (window.MEDIA && !store.get('catalog-links-1')) {
@@ -1651,7 +1652,7 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
     player.continuing = continuing && sameItem && idx === nextPlayable() && player.confirmed && canAutoNext();
     player.item = id; player.idx = idx; player.t = 0; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
     player.confirmed = false; player.waiting = 0;
-    if (!sameItem) player.listen = wantListen(it);
+    if (!sameItem) player.listen = settings.listen === 'on';
     player.startMode = playbackStartMode();
     // 移除仍有焦点的旧 iframe 前把焦点还给本页，否则 WebKit 下次点入新 iframe 时可能没有 blur。
     if (document.activeElement === box.querySelector('iframe')) box.focus({ preventScroll: true });
@@ -1680,11 +1681,6 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
 
 /* 只听声音：在播放器上盖一张“正在播放”的封面卡片，只露出底部控制条。
    默认规则：18 个月以下的宝宝，儿歌自动只放声音（屏幕时间建议）。家长可在设置里改成“总是/关闭”，播放时也能随时切换。 */
-function wantListen(it) {
-  if (settings.listen === 'on') return true;
-  if (settings.listen === 'off') return false;
-  return (it.t === 'song' || it.n === 'English Fingerplays') && months < 18;
-}
 function applyListen() {
   const box = $('player'); if (!box || player.item == null) return;
   box.querySelector('.listen')?.remove();
@@ -2067,9 +2063,9 @@ function settingsGroups(inSheet) {
       <label class="cell2"><span>无法自动出声时等我点播放</span><input type="checkbox" class="switch" data-set="waitForSound" ${settings.waitForSound ? 'checked' : ''}></label>
       <label class="cell2"><span>严格模式：禁止从播放器跳到 B站</span><input type="checkbox" class="switch" data-set="strict" ${settings.strict ? 'checked' : ''}></label>
       <div class="cell2"><span>只听声音</span>
-        <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['auto', '自动'], ['on', '总是'], ['off', '关闭']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
+        <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['off', '关闭'], ['on', '总是']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
     </div>
-    <p class="group-f">iPhone 上下一集默认静音起播，点播放器右下角的喇叭开声音。打开「无法自动出声时等我点播放」后，换集时点画面中央有声播放。「只听声音」始终优先有声，选「自动」时，18 个月以下的宝宝听儿歌默认隐藏画面。单曲循环会重复本集。严格模式会阻止跳转，视频无法播放时可关闭。</p>
+    <p class="group-f">iPhone 上下一集默认静音起播，点播放器右下角的喇叭开声音。打开「无法自动出声时等我点播放」后，换集时点画面中央有声播放。默认显示视频画面，点播放器的耳机按钮可切换为「只听声音」。单曲循环会重复本集。严格模式会阻止跳转，视频无法播放时可关闭。</p>
     <p class="group-h">儿童模式</p>
     <div class="group">
       <label class="cell2"><span>儿童模式</span><input type="checkbox" class="switch" data-set="kid" ${settings.kid ? 'checked' : ''}></label>

@@ -157,6 +157,20 @@ test('关闭自动播放时不换集，倒计时途中也能关闭', async (p, f
   assert.equal((await playback(p)).seconds, 4);
 });
 
+test('低龄儿歌默认显示画面，手动只听声音不影响下次打开', async p => {
+  await p.evaluate(() => localStorage.setItem('kid-months','12'));
+  await p.reload();
+  await enterSeries(p);
+  assert.equal(await p.locator('#player .listen').count(), 0);
+  await p.tap('#listenBtn');
+  assert.equal(await p.locator('#player .listen').count(), 1);
+  await p.evaluate(() => localStorage.setItem('settings',JSON.stringify({listen:'auto'})));
+  await p.reload();
+  await enterSeries(p);
+  assert.equal(await p.locator('#player .listen').count(), 0);
+  assert.equal(await p.evaluate(() => settings.listen), 'off');
+});
+
 test('只听声音不允许静音起播，连播仍受家长限时约束', async (p, frame) => {
   frame.respond = true;
   await p.evaluate(() => { settings.listen = 'on'; settings.limit = 15; use.sec = 892; });
