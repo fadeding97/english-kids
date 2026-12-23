@@ -218,6 +218,13 @@ const decode = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/
 const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const payload = (id,preview) => new TextEncoder().encode((preview?'jiujiu-family-v1/':'jiujiu-live-v1/')+id);
 
+async function issueShort(db,preview) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(25)),n=>alphabet[n%32]).join('');
+  await db.prepare('INSERT INTO family_codes(digest) VALUES(?)').bind(await hash(preview+':'+code)).run();
+  return code.match(/.{5}/g).join('-');
+}
+
 async function issue(token,preview) {
   const {iv,box} = grants.owner.issuer;
   const key = await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['unwrapKey']);
@@ -383,7 +390,7 @@ export default { async fetch(request, env) {
       if (!token || !await owner(token)) return new Response(null,{status:403,headers});
       const id = form.get('id');
       if (id && (!/^P[0-9]{2}$/.test(id) || !grants[id])) return new Response(null,{status:404,headers});
-      return Response.json({code:id ? await legacyCode(token,id) : await issue(token,preview)},{headers});
+      return Response.json({code:id ? await legacyCode(token,id) : accounts ? await issueShort(env.DB,preview) : await issue(token,preview)},{headers});
     }
     if (form.has('username')) {
       if (!ownerHost || !grants.owner || form.get('username') !== 'admin') return accounts ? emailLogin('账号或密码错误','',true) : login(true,true);
@@ -401,6 +408,10 @@ export default { async fetch(request, env) {
       if (ownerHost && await validFamily(raw,preview)) grant = 'JJ.'+raw.split('.')[1];
       else if (/^(?:[A-Z2-9]{25}|[A-F0-9]{32})$/.test(normalized) && await allowed(await hash(normalized)))
         grant = await hash(await hash(normalized));
+      if (!grant && ownerHost && /^[A-HJ-NP-Z2-9]{25}$/.test(normalized)) {
+        const digest = await hash(preview+':'+normalized);
+        if (await env.DB.prepare('SELECT digest FROM family_codes WHERE digest=?').bind(digest).first()) grant = digest;
+      }
       if (!grant) return new Response(null,{status:400,headers});
       const row = await env.DB.prepare('UPDATE OR IGNORE families SET grant_id=? WHERE id=? AND (grant_id IS NULL OR grant_id=?) RETURNING id')
         .bind(grant,user.id,grant).first();

@@ -99,9 +99,9 @@ function accountPanel() {
     ${family.full ? '<div class="cell2">已授权 · 全部服务可用</div>' :
       `<div class="cell2">${trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
       <form id="bind-code"  style="padding:16px">
-        <label>家庭授权码<input name="code" required maxlength="160" autocomplete="off" placeholder="粘贴管理员发给你的授权码" style="width:100%;margin:10px 0;padding:12px;color:inherit;background:var(--fill-2);border-radius:12px"></label>
+        <label>家庭授权码<input name="code" required maxlength="160" autocomplete="off" placeholder="粘贴授权码或输入 5 组短码" style="width:100%;margin:10px 0;padding:12px;color:inherit;background:var(--fill-2);border-radius:12px"></label>
         <button class="btn btn-accent" style="width:100%;min-height:44px">绑定并使用全部服务</button>
-        <small role="status">每个码只能绑定一个邮箱，请先核对上方账号。</small>
+        <small role="status">短码不分大小写，可省略横线。每个码只能绑定一个邮箱。</small>
       </form>`}
   </div>`;
 }
