@@ -17,3 +17,4 @@ CREATE TABLE IF NOT EXISTS family_passwords (
   family TEXT PRIMARY KEY REFERENCES families(id) ON DELETE CASCADE,
   salt TEXT NOT NULL, verifier TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS family_codes (digest TEXT PRIMARY KEY);
