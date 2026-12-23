@@ -1,5 +1,5 @@
 /* 单词小游戏：用每周主题的单词，图片是系统自带的彩色表情，读音用浏览器自带的英文朗读（不联网、无版权问题）。
-   点一点听：点卡片读单词（动物再学叫声）；找一找：啾啾问一个词，三选一。
+   点一点听：点卡片读单词（动物再学叫声）；找一找：YOYO问一个词，三选一。
    依赖主脚本里的全局：view、go、render、esc、ic、toast；依赖 plan-app.js：todayTasks、chick。 */
 
 // 单词 → [表情, 叫声/补充, 是不是“东西”（找一找时问 Where is the …?）]
@@ -17,7 +17,7 @@ const WORD_PIC = {
 const GAME_FALLBACK = 'dog cat duck cow pig sheep'.split(' ');
 // 卡通图：Twemoji（CC-BY 4.0）文件放在 img/tw/，用 scripts/get-twemoji.mjs 下载；所有手机画风一致
 const twCode = e => { const cps = [...e].map(c => c.codePointAt(0).toString(16)); return (cps.includes('200d') ? cps : cps.filter(c => c !== 'fe0f')).join('-'); };
-// 人物类单词（妈妈、爸爸、宝宝、你好、再见、晚安）用原创的「啾啾一家」（js/chick-family.js），其余用 Twemoji
+// 人物类单词（妈妈、爸爸、宝宝、你好、再见、晚安）用原创的「YOYO一家」（js/chick-family.js），其余用 Twemoji
 const pic = (w, cls = '') => { if (typeof CHICK_ART !== "undefined" && CHICK_ART[w]) return `<span class="tw cf ${cls}">${CHICK_ART[w]}</span>`; const e = (WORD_PIC[w] || ['⭐'])[0]; return `<img class="tw ${cls}" src="img/tw/${twCode(e)}.svg" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${e}'))">`; };
 // 贴纸卡的马卡龙色：[底色, 标签色]
 const GPAL = [['#FFE1E6', '#F27A93'], ['#FFF1C2', '#E0A100'], ['#D9F1FF', '#3FA7D6'], ['#DDF6D8', '#4CB860'], ['#EBDDFF', '#9B6FE8'], ['#FFE4CC', '#F08A3C']];
@@ -33,7 +33,7 @@ function gameWords(T = todayTasks()) {
   return { theme: ws.length >= 3 ? `第 ${T.weekN} 周 · ${week.theme}` : '小动物', words: list };
 }
 
-/* 啾啾的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。
+/* YOYO的声音：优先播提前录好的真人感语音（Azure 神经语音 Maisie，慢一点、音调高 10%，scripts/make-voices.mjs 生成，放在 audio/）。
    一次可以连着播几句；某句没有录音时，退回手机自带朗读。用同一个 <audio> 元素连续播放，苹果手机点一下后就能接着播。 */
 const audioName = t => t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 const VOICE = new Audio();
@@ -113,7 +113,7 @@ function speakTTS(text) {
     const s = window.speechSynthesis; if (!s) { toast('这个浏览器不支持朗读'); return; }
     s.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    // 啾啾的声音：音调调高、语速放慢，优先用女声（系统语音做不出真正的童声，这样最接近）
+    // YOYO的声音：音调调高、语速放慢，优先用女声（系统语音做不出真正的童声，这样最接近）
     u.lang = 'en-US'; u.rate = .82; u.pitch = 1.7;
     const vs = s.getVoices().filter(x => /^en/i.test(x.lang)), us = vs.filter(x => /^en(-|_)US/i.test(x.lang));
     const female = /samantha|karen|moira|tessa|victoria|allison|ava|susan|zira|aria|jenny|female|google us english/i;
@@ -147,7 +147,7 @@ function gameView() {
   const top = `<div class="gm-top"><button class="gm-x" type="button" data-gback="1" aria-label="返回">${ic('i-x')}</button>${seg}<span></span></div>`;
   if (kind === 'listen') {
     return `<div class="gm gm-listen">${top}
-      <div class="gm-say">${chick()}<p>${esc(theme)}<br><b>点一张卡，听啾啾读 🔊</b></p></div>
+      <div class="gm-say">${chick()}<p>${esc(theme)}<br><b>点一张卡，听YOYO读 🔊</b></p></div>
       <button class="btn btn-gray" type="button" data-read-all aria-pressed="false">🔊 连续听词</button>
       <div class="gm-cards">${words.map((w, i) => { const [bg, deep] = gpal(w);
         return `<button class="gm-card" type="button" data-say="${esc(w)}" style="--bg:${bg};--deep:${deep};--rot:${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg">
@@ -165,7 +165,7 @@ function gameView() {
         ${ok && x === w ? '<span class="gm-ok" aria-hidden="true">✓</span><span class="gm-spark" aria-hidden="true">⭐</span>' : ''}<span class="gm-circle">${pic(x)}</span>${ok && x === w ? `<b>${esc(x)}</b>` : ''}</button>`; }).join('')}</div>
     <p class="gm-res">${ok ? `⭐ 答对啦！${esc(WORD_PIC[w][1] || w + '!')} ⭐` : G.wrong.length ? '再听一遍，找找看～' : '点一张图片'}</p>
     ${ok ? `<button class="gm-next" type="button" data-gnext="1">${last ? (view.task != null ? '完成任务' : view.review ? '完成复习' : '再玩一次') : '下一个 ›'}</button>` : ''}
-    <p class="gm-tip">点错了也没关系，啾啾会再读一遍</p></div>`;
+    <p class="gm-tip">点错了也没关系，YOYO会再读一遍</p></div>`;
 }
 
 document.addEventListener('click', e => {

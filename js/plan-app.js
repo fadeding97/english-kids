@@ -191,7 +191,7 @@ function recordTask(k, T, mode) {
   return done.length === 3;
 }
 
-/* ---------- 小角色「啾啾」和贴纸 ---------- */
+/* ---------- 小角色「YOYO」和贴纸 ---------- */
 // 原创小黄鸡；pose: 'hi' 平常，'cheer' 举起翅膀欢呼
 function chick(pose = 'hi') {
   const cheer = pose === 'cheer';
@@ -227,7 +227,7 @@ const BADGES = [[7, '一周小达人'], [14, '两周不间断'], [30, '一个月
 function openStickers() {
   const s = stickers(), keys = Object.keys(s).sort().reverse(), n = keys.length;
   const sh = openSheet(`<div class="settings stk-book"><div class="set-head"><h3>贴纸册</h3><button class="btn btn-gray sm" type="button" data-close-stk="1">完成</button></div>
-    <div class="stk-hero">${chick()}<div><b>一共集了 ${n} 个贴纸</b><span>每天做完 3 件事，啾啾就送一个</span></div></div>
+    <div class="stk-hero">${chick()}<div><b>一共集了 ${n} 个贴纸</b><span>每天做完 3 件事，YOYO就送一个</span></div></div>
     <h4 class="stk-h">徽章</h4>
     <div class="stk-badges">${BADGES.map(([need, name], i) => `<div class="${n >= need ? 'on' : ''}"><span style="--s:${STK[i % STK.length]}">${n >= need ? ic('i-star') : need}</span><small>${name}</small></div>`).join('')}</div>
     <h4 class="stk-h">我的贴纸</h4>
@@ -271,16 +271,16 @@ function todayView() {
   const now = new Date(), st = streak(), ws = weekStats(T);
   const recent = Object.entries(progress).map(([n, p]) => ({ it: ITEMS.find(i => i.n === n), p }))
     .filter(x => x.it && media(x.it)).sort((a, b) => b.p.at - a.p.at).slice(0, 8);
-  // 啾啾说的话：带出下一件没做的事
+  // YOYO说的话：带出下一件没做的事
   const nx = T.tasks.find(x => !done.includes(x.k)), hr = now.getHours();
   const hi = hr < 11 ? '早上好' : hr < 18 ? '下午好' : '晚上好';
   const verb = {song:'唱', video:'看', book:'读', play:'练习', game:'玩'};
-  const say = T.locked ? '去乐园挑一首儿歌或一个故事吧！' : nx ? `${hi}！今天和<b>啾啾</b>一起${verb[nx.t]}<br><b class="mas-hl">${esc(taskTitle(nx))}</b> 吧`
-    : `今天的 3 件事都完成啦！<br>明天啾啾还在这里等你`;
+  const say = T.locked ? '去乐园挑一首儿歌或一个故事吧！' : nx ? `${hi}！今天和<b>YOYO</b>一起${verb[nx.t]}<br><b class="mas-hl">${esc(taskTitle(nx))}</b> 吧`
+    : `今天的 3 件事都完成啦！<br>明天YOYO还在这里等你`;
   const wk = weekStickers(T).filter(Boolean).length;
   const star = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>`;
   const gw = gameWords(T);
-  // 童趣版：天空草地场景 + 啾啾 + 糖果风格任务卡
+  // 童趣版：天空草地场景 + YOYO + 糖果风格任务卡
   return `<section class="sky">
       <span class="sky-sun" aria-hidden="true"></span><span class="sky-cloud c1" aria-hidden="true"></span><span class="sky-cloud c2" aria-hidden="true"></span>
       <svg class="sky-grass" viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40Q60 10 130 32T260 28T390 30V60H0Z" fill="#B8E986"/><path d="M0 50Q90 30 200 46T390 44V60H0Z" fill="#9BDB6A"/></svg>
@@ -372,7 +372,7 @@ function doneView() {
     <div class="dn-confetti" aria-hidden="true">${confetti}</div>
     ${chick('cheer')}
     <h1>太棒啦！3 件事都完成了</h1>
-    <p>${today ? '啾啾送你今天的贴纸' : '今天的贴纸已经收好啦'} · 已连续 ${st} 天</p>
+    <p>${today ? 'YOYO送你今天的贴纸' : '今天的贴纸已经收好啦'} · 已连续 ${st} 天</p>
     ${stk(today || stickers()[todayIso()], 'big')}
     ${today ? `<p class="dn-word">今天的词：<b>${esc(today.w)}</b>，在生活里多说几遍</p>` : ''}
     <div class="dn-week">
@@ -403,7 +403,7 @@ async function shareCard() {
   rr(120, 840, W - 240, 220, 32, '#FFFFFF'); g.fillStyle = '#6E6E73'; g.font = `600 32px ${F}`; g.fillText('今天一句', 160, 905);
   g.fillStyle = '#1D1D1F'; g.font = `800 60px ${F}`; g.fillText(ph[0], 160, 990);
   g.strokeStyle = '#E8CF9E'; g.setLineDash([12, 12]); g.lineWidth = 3; g.beginPath(); g.moveTo(120, 1130); g.lineTo(W - 120, 1130); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#4A3200'; g.font = `800 40px ${F}`; g.fillText('啾啾英语', 120, 1205);
+  g.fillStyle = '#4A3200'; g.font = `800 40px ${F}`; g.fillText('YOYO英语', 120, 1205);
   g.fillStyle = '#6E5A2E'; g.font = `500 32px ${F}`; g.fillText(location.hostname.replace(/^www\./, ''), 120, 1255);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'english-time.png', { type: 'image/png' });
@@ -438,7 +438,7 @@ function planView2() {
       <span class="pc2-cv"><span class="pc2-pic">${wkPic(w)}</span></span>
       <small>第 ${number} 周</small><b>${esc(w.theme)}</b></button>`;
   }).join('');
-  // 成长小路：6 个阶段一路排开，啾啾站在当前阶段
+  // 成长小路：6 个阶段一路排开，YOYO站在当前阶段
   const si = STAGES.findIndex(x => x.id === stage), ys = [64, 50, 58, 40, 50, 34];
   const road = STAGES.map((x, i) => `<span class="rd-stone${i < si ? ' past' : i === si ? ' now' : ''}" style="left:${3 + i * 17.4}%;top:${ys[i]}px" title="${esc(x.age)}"></span>`).join('');
   const [tbg, tdeep] = GPAL[1];

@@ -319,7 +319,7 @@ async function verifyEmail(env,request,form) {
   if (!sent) return show('发送间隔为 60 秒，请使用同一操作的验证码或稍后重新发送',true);
   const response = await fetch('https://api.resend.com/emails',{method:'POST',
     headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:mode==='reset'?'啾啾英语设置密码验证码':'啾啾英语注册验证码',
+    body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:mode==='reset'?'YOYO英语设置密码验证码':'YOYO英语注册验证码',
       text:'本次验证码为 '+code+'，10 分钟内有效。请勿转发。如非本人操作，请忽略。'})}).catch(()=>null);
   if (!response?.ok) {
     await db.prepare('DELETE FROM challenges WHERE email=? AND created=?').bind(email,now).run();
@@ -483,7 +483,7 @@ async function legacyCode(token,id) {
 }
 
 function login(error,admin=false,mail,message) {
-  return page(`<h1>🐥 啾啾英语</h1>
+  return page(`<h1>🐥 YOYO英语</h1>
 <details ${admin?'open':''}><summary><span>管理员登录</span><span>切换到家庭登录</span></summary>
 <form method="post"><label>账号<input name="username" autocomplete="username" autocapitalize="none" required></label>
 <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
@@ -499,7 +499,7 @@ ${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重�
 function page(body,error=false) {
   return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>登录 · 啾啾英语</title>
+<title>登录 · YOYO英语</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:linear-gradient(#c7ebff,#fff8ec 55%);color:#39291c;font:16px/1.6 system-ui}
 main{width:min(100%,380px);background:white;padding:28px 22px;border-radius:28px;box-shadow:0 6px #52351012}

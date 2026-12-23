@@ -1,5 +1,5 @@
-/* 「啾啾一家」原创贴纸：替换 Twemoji 里不好看的人物图（妈妈、爸爸、宝宝、你好、再见、晚安）。
-   和小角色啾啾同一画风，全部是内联 SVG，不用另外下载图片。 */
+/* 「YOYO一家」原创贴纸：替换 Twemoji 里不好看的人物图（妈妈、爸爸、宝宝、你好、再见、晚安）。
+   和小角色YOYO同一画风，全部是内联 SVG，不用另外下载图片。 */
 const CHICK_ART = (() => {
   const body = (extra = '', y = 0) => `<ellipse cx="50" cy="${95 + y}" rx="22" ry="3.5" fill="#000" opacity=".07"/>
     <ellipse cx="50" cy="${57 + y}" rx="36" ry="34" fill="#FFD54A"/>${extra}`;
