@@ -1,4 +1,4 @@
-// 用 Azure 语音服务（官方神经语音）生成啾啾的录音。
+// 用 Azure 语音服务（官方神经语音）生成YOYO的录音。
 // 密钥放在 .claude/azure-speech.json（已在 .gitignore 里，不会上传）：{ "key": "...", "region": "eastasia" }
 // 用法：
 //   node scripts/make-voices.mjs samples        → 生成 4 种音色的试听，放到 .claude/voice-samples/

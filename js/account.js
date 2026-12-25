@@ -1,0 +1,133 @@
+// 仅在服务端确认邮箱会话后加载账号数据。未启用时沿用原有本地存储。
+const family = JSON.parse(document.getElementById('family-data')?.textContent || 'null');
+const local = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v) { try { localStorage.setItem(k,v); } catch {} }
+};
+const store = family ? familyStore(family) : local;
+
+function familyStore(account) {
+  const key = 'family-'+account.id;
+  let {revision,data} = account;
+  let pending;
+  try { pending = JSON.parse(local.get(key)); } catch {}
+  let timer, saving, conflict = false, status = '已同步';
+  if (pending && pending.rev === revision) data = pending.data;
+  else if (pending && JSON.stringify(data) === JSON.stringify(pending.data)) { pending = null; local.set(key,'null'); }
+  else if (pending) conflict = true;
+
+  function show(text) {
+    status = text;
+    const el = document.getElementById('sync-status');
+    if (el) el.textContent = status;
+  }
+  function schedule() {
+    if (conflict) return show('另一台设备有更新，点此处理');
+    pending = {rev:revision,data};
+    local.set(key,JSON.stringify(pending));
+    show('等待同步');
+    clearTimeout(timer);
+    timer = setTimeout(flush,800);
+  }
+  async function flush() {
+    if (saving) return saving;
+    if (!pending || conflict) return !conflict;
+    const body = JSON.stringify(data);
+    show('同步中…');
+    saving = fetch('/sync',{method:'POST',body,keepalive:body.length<20000,
+      headers:{'X-Family':account.id,'X-Revision':String(revision)}}).then(async r=>{
+      if (r.status===409) { conflict=true; show('另一台设备有更新，点此处理'); return false; }
+      if (r.status===401) { show('登录已失效，请重新登录'); return false; }
+      if (!r.ok) throw Error();
+      revision = (await r.json()).revision;
+      if (body!==JSON.stringify(data)) { schedule(); return false; }
+      pending = null;
+      local.set(key,'null');
+      show('已同步');
+      return true;
+    }).catch(()=>{show('未同步，点此重试');return false;}).finally(()=>{saving=null;});
+    return saving;
+  }
+  function set(k,v) {
+    if (k==='settings') {
+      const settings = JSON.parse(v);
+      local.set(key+'-pin',settings.pin || '');
+      delete settings.pin;
+      v = JSON.stringify(settings);
+    }
+    if (data[k]!==v) { data[k]=v; schedule(); }
+  }
+  function get(k) {
+    if (k==='settings') return JSON.stringify({...JSON.parse(data[k]||'{}'),pin:local.get(key+'-pin')||''});
+    return data[k] ?? null;
+  }
+  // 旧版数据无账号归属，只在空账号首次使用时由家长确认。
+  if (!revision && !pending && !local.get('family-imported') && ['profile','kid-months','checks','progress','stickers'].some(k=>local.get(k) && local.get(k)!=='{}')) {
+    if (confirm('本机有旧版学习记录。确认属于 '+account.email+' 并导入云端吗？共用设备请先核对。')) {
+      for (const k of 'profile kid-months lv-pick res-type stage-pick progress usage checks task-checks practice-log plan-start stickers use-hist catalog-links-1 series-day settings'.split(' ')) {
+        if (local.get(k)!==null) set(k,local.get(k));
+      }
+      local.set('family-imported',account.id);
+    }
+  }
+  if (pending) schedule();
+  window.addEventListener('online',flush);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
+  document.addEventListener('submit',async e=>{
+    if (!e.target.matches('form[action="/logout"]') || !pending) return;
+    e.preventDefault();
+    if (await flush() || confirm('还有未同步的记录。确定退出吗？')) e.target.submit();
+  });
+  async function sync() {
+    if (!conflict) {
+      if (await flush()) location.reload();
+      return;
+    }
+    if (confirm('加载最新云端记录？本机尚未上传的修改将被放弃。')) {
+      local.set(key,'null');
+      location.reload();
+    }
+  }
+  return {get,set,flush,sync,status:()=>status};
+}
+
+function accountPanel() {
+  if (!family) return '';
+  return `<p class="group-h">我的账号</p><div class="group">
+    <div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
+    <button class="cell2" type="button" data-sync><span>云端保存</span><b id="sync-status">${store.status()}</b></button>
+    ${family.full ? '<div class="cell2">已授权 · 全部服务可用</div>' :
+      `<div class="cell2">${trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
+      <form id="bind-code"  style="padding:16px">
+        <label>家庭授权码<input name="code" required maxlength="160" autocomplete="off" placeholder="粘贴授权码或输入 5 组短码" style="width:100%;margin:10px 0;padding:12px;color:inherit;background:var(--fill-2);border-radius:12px"></label>
+        <button class="btn btn-accent" style="width:100%;min-height:44px">绑定并使用全部服务</button>
+        <small role="status">短码不分大小写，可省略横线。每个码只能绑定一个邮箱。</small>
+      </form>`}
+  </div>`;
+}
+
+if (family) {
+  document.addEventListener('click',e=>{ if(e.target.closest('[data-sync]')) store.sync(); });
+  document.addEventListener('submit',async e=>{
+    if (e.target.id!=='bind-code') return;
+    e.preventDefault();
+    const form=e.target, button=form.querySelector('button'), note=form.querySelector('small');
+    button.disabled=true;
+    try {
+      if (!await store.flush()) { note.textContent='请先完成云端同步';return; }
+      const r=await fetch('/bind',{method:'POST',headers:{'X-Family':family.id},body:new URLSearchParams(new FormData(form))});
+      if (r.ok) {
+        // 保留旧计划进度。已体验过的天数最多抵第一周，等待授权期间不跳课。
+        const starts = pstore.get('plan-start',{});
+        if (!starts[planStage()]) {
+          starts[planStage()] = addDays(midnight(),-Math.min(7,trialNumber()-1));
+          pstore.set('plan-start',starts);
+          await store.flush();
+        }
+        return location.reload();
+      }
+      note.textContent=r.status===409?'授权码已绑定其他账号':r.status===401?'请重新登录':'授权码无效，请核对后重试';
+    } catch { note.textContent='网络异常，请重试'; }
+    finally { button.disabled=false; }
+  });
+}

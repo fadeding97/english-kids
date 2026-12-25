@@ -1,0 +1,51 @@
+name: Check Cloudflare preview
+on:
+  push:
+    branches: [fix/mobile-bugs]
+    paths: ['.github/workflows/check-cloudflare.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify preview settings (read only)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request
+          token = os.environ['CF_TOKEN']
+          if not token:
+              print('Waiting for CLOUDFLARE_API_TOKEN')
+              exit(1)
+          def api(path, body=None, method=None):
+              request = urllib.request.Request('https://api.cloudflare.com/client/v4/accounts'+path,
+                  method=method, data=json.dumps(body).encode() if body else None,
+                  headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+              with urllib.request.urlopen(request,timeout=15) as response:
+                  return json.load(response)['result']
+          accounts = api('')
+          if len(accounts)!=1:
+              raise SystemExit('Use a token scoped to exactly one account')
+          base = '/'+accounts[0]['id']
+          project = api(base+'/pages/projects/jiujiu-english')
+          db = project['deployment_configs']['preview']['d1_databases']['DB']['id']
+          path = base+'/d1/database/'+db
+          if api(path)['name']!='jiujiu-english-preview':
+              raise SystemExit('Wrong preview binding')
+          rows = api(path+'/query',{'sql':"SELECT name FROM sqlite_master WHERE type='table'"})[0]['results']
+          if not {'families','sessions','challenges','mail_limits','plan_trials','family_passwords','family_codes'} <= {r['name'] for r in rows}:
+              raise SystemExit('Missing tables')
+          print('Verified preview DB and seven tables')
+          endpoint = base+'/pages/projects/jiujiu-english'
+          env = project['deployment_configs']['preview'].get('env_vars') or {}
+          current = api(endpoint)['deployment_configs']['preview']
+          assert current['d1_databases']['DB']['id']==db
+          configured = current.get('env_vars') or {}
+          assert set(env)<=set(configured)
+          assert configured['OTP_SECRET']['type']=='secret_text' and configured['MAIL_FROM']['value']
+          print('Preview settings verified')
+          print('Resend configured:',configured.get('RESEND_API_KEY',{}).get('type')=='secret_text')
+          print('Email enabled:',configured.get('EMAIL_AUTH',{}).get('value')=='1')
+          PY

@@ -10,9 +10,9 @@
 <meta name="theme-color" content="#FFFFFF">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="啾啾英语">
+<meta name="apple-mobile-web-app-title" content="YOYO英语">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>啾啾英语</title>
+<title>YOYO英语</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: 音乐 App 式。桌面：左侧半透明侧栏（搜索 / 浏览 / 年龄 / 月龄）+ 右侧内容（大标题 → 精选大卡 → 方形封面横排 → 列表式分栏）；手机：底部标签栏。点卡片进入“专辑页”式详情 */
@@ -512,10 +512,6 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .res-filter button { font-weight: 700; color: var(--label); display: inline-flex; align-items: center; gap: 2px; }
 .res-filter .ico { width: 12px; height: 12px; stroke-width: 2.8; transform: rotate(90deg); }
 .me .cell2 b { font-weight: 400; }
-.me-vip .cell2 { gap: 12px; }
-.vip-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
-.vip-ico .ico { width: 16px; height: 16px; }
-.vip-txt { flex: 1; display: grid; gap: 1px; } .vip-txt b { font-weight: 600 !important; color: var(--label) !important; font-size: 15px !important; text-align: left !important; } .vip-txt small { font-size: 12px; color: var(--label-2); }
 .me-input { border: 0; background: none; font: inherit; font-size: 16px; text-align: right; color: var(--label); min-width: 0; flex: 1; outline: none; }
 .me-check { color: var(--accent); } .me-check .ico { width: 18px; height: 18px; stroke-width: 2.6; }
 
@@ -584,7 +580,7 @@ body.kid .age-pill, body.kid .age-side { display: none !important; }
 .dn-words { font-size: 14px; }
 .dn-foot { display: grid; gap: 2px; border-top: 1px dashed #E8CF9E; padding-top: 12px; } .dn-foot b { font-size: 13px; } .dn-foot span { font-size: 12px; color: #6E5A2E; }
 .dn-acts { width: 100%; display: grid; gap: 10px; } .dn-acts .btn { height: 50px; }
-/* 小角色啾啾 */
+/* 小角色YOYO */
 .chick { display: block; }
 .mas { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
 .mas .chick { width: 66px; height: 66px; flex: none; animation: chickBob 3s ease-in-out infinite; }
@@ -838,7 +834,6 @@ body.fun .player-bar .icon-btn[aria-pressed="true"] { background: #C8102E; color
 .pl-lib > span .ico { width: 18px; height: 18px; } .pl-lib div { flex: 1; display: grid; gap: 1px; } .pl-lib small { font-size: 13px; color: var(--label-2); } .pl-lib em { font-style: normal; color: var(--label-3); font-size: 18px; }
 .pl-unlock { display: grid; justify-items: center; gap: 2px; padding: 12px; border-radius: 14px; background: var(--label); color: var(--bg); max-width: 640px; }
 .pl-unlock b { font-size: 16px; } .pl-unlock small { font-size: 12px; opacity: .75; }
-.pl-vip { font-size: 13px; color: #26A85A; font-weight: 600; }
 .pl-adv { font-size: 13px; color: #8A4B00; background: #FFF6E5; border-radius: 10px; padding: 8px 10px; }
 .guide-sheet { grid-template-columns: minmax(0, 1fr) !important; padding: 16px; }
 /* 打印资料 */
@@ -846,26 +841,6 @@ body.fun .player-bar .icon-btn[aria-pressed="true"] { background: #C8102E; color
 .lb { display: grid; gap: 6px; text-align: left; color: var(--label); text-decoration: none; }
 .lb-cv { height: 120px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; font-weight: 800; text-align: center; padding: 8px; box-sizing: border-box; }
 .lb b { font-size: 14px; } .lb small { font-size: 12px; font-weight: 700; color: var(--label-2); } .lb small.ok { color: #1E7A3E; }
-/* 成长会员 */
-.vp { display: grid; gap: 16px; max-width: 520px; }
-.vp-on { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: #E3F5E8; color: #1E7A3E; }
-.vp-on > .ico { width: 22px; height: 22px; stroke-width: 3; } .vp-on div { display: grid; gap: 1px; } .vp-on span { font-size: 13px; }
-.vp-perks { display: grid; gap: 12px; }
-.vp-perks > div { display: flex; gap: 12px; align-items: flex-start; }
-.vp-perks > div > span { width: 32px; height: 32px; border-radius: 9px; background: var(--fill-2); display: grid; place-items: center; flex: none; color: var(--accent); }
-.vp-perks .ico { width: 16px; height: 16px; } .vp-perks p { display: grid; gap: 1px; } .vp-perks b { font-size: 15px; } .vp-perks small { font-size: 13px; color: var(--label-2); }
-.vp-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.vp-prices > div { position: relative; display: grid; gap: 2px; padding: 14px; border-radius: 16px; border: 1px solid var(--sep); }
-.vp-prices > div.rec { border: 2px solid var(--accent); }
-.vp-prices em { position: absolute; top: -10px; left: 12px; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 6px; padding: 2px 7px; }
-.vp-prices span { font-size: 14px; font-weight: 600; } .vp-prices b { font-size: 26px; }
-.vp-how { font-size: 13px; color: var(--label-2); line-height: 1.5; }
-.vp-code { display: grid; gap: 6px; } .vp-code label { font-size: 14px; font-weight: 600; }
-.vp-code > div { display: flex; gap: 8px; }
-.vp-code input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--sep); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; background: var(--bg); color: var(--label); letter-spacing: .04em; }
-.vp-code .btn { height: 44px; min-width: 80px; }
-.vp-err { font-size: 13px; color: #D70015; min-height: 18px; }
-.vp-note { font-size: 12px; color: var(--label-2); text-align: center; }
 /* 我的：开关 */
 .sw { width: 50px; height: 30px; border-radius: 15px; background: var(--fill-2); position: relative; flex: none; transition: background .25s ease; }
 .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform var(--t-snappy) var(--spring-snappy); }
@@ -1216,12 +1191,15 @@ a.cell2 { text-decoration: none; }
 
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
+<!--family-data-->
+<script src="js/account.js?v=email1"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
-<script src="js/plan-app.js?v=family1"></script>
+<script src="data/annual.js"></script>
+<script src="js/plan-app.js?v=email1"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
 <script>
@@ -1233,15 +1211,11 @@ const LINKS = {
   play: [['B站看示范', q => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(q)]],
 };
 const PACE = ['', '慢', '中', '快'];
-const APP_VERSION = '啾啾英语 · 家庭练习版';
+const APP_VERSION = 'YOYO英语 · 家庭练习版';
 
 const $ = id => document.getElementById(id);
 const ic = id => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-};
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const stageFor = m => (STAGES.find(s => m >= s.from && m < s.to) || STAGES[STAGES.length - 1]).id;
 const stageById = id => STAGES.find(s => s.id === id);
@@ -1259,7 +1233,7 @@ let stage = (() => {
 let lvPick = store.get('lv-pick') || '';
 if (lvPick && !LEVELS.some(l => l.id === lvPick)) lvPick = '';
 const rememberStage = () => store.set('stage-pick', JSON.stringify({ id: stage, months }));
-let view = { mode: 'home' };
+let view = { mode: family && !family.full && !store.get('profile') && !store.get('kid-months') ? 'me' : 'home' };
 let navStack = [];
 let bounceTab = null;
 let query = '';
@@ -1335,7 +1309,7 @@ function shelf(key, title, items, more, kind = 'sq') {
 /* ---------- chrome ---------- */
 function curNav() {
   const v = view.mode === 'detail' ? (navStack.find(e => e.view.mode !== 'detail') || { view: { mode: 'home' } }).view : view;
-  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : v.mode === 'vip' ? 'me' : ['done','lesson'].includes(v.mode) ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
+  return v.mode === 'home' ? 'home' : v.mode === 'type' || v.mode === 'tag' || v.mode === 'game' ? 'res' : v.mode === 'plan' || v.mode === 'lib' ? 'plan' : ['done','lesson'].includes(v.mode) ? 'home' : v.mode === 'search' ? 'search' : v.mode === 'level' ? 'lv:' + v.value : v.mode === 'me' ? 'me' : '';
 }
 function renderChrome() {
   const cur = curNav();
@@ -1453,7 +1427,7 @@ const epShown = (it, m) => { const cur = Math.max(progress[it.n]?.ep || 0, playe
 function detailView() {
   const it = ITEMS[view.value];
   const back = navStack.length ? navStack[navStack.length - 1].view : { mode: 'home' };
-  const backLabel = settings.elder ? '返回' : back.mode === 'me' ? '我的' : back.mode === 'plan' ? '计划' : back.mode === 'lib' ? '打印资料' : back.mode === 'vip' ? '成长会员' : back.mode === 'home' ? '今天' : back.mode === 'type' ? TYPES[back.value][0] : back.mode === 'tag' ? TAGS[back.value]
+  const backLabel = settings.elder ? '返回' : back.mode === 'me' ? '我的' : back.mode === 'plan' ? '计划' : back.mode === 'lib' ? '打印资料' : back.mode === 'home' ? '今天' : back.mode === 'type' ? TYPES[back.value][0] : back.mode === 'tag' ? TAGS[back.value]
     : back.mode === 'detail' ? ITEMS[back.value].cn : back.mode === 'level' ? back.value + ' ' + lvOf(back.value).name : '搜索';
   const more = ITEMS.filter(i => i.t === it.t && i.id !== it.id && i.s.some(x => it.s.includes(x)));
   const m = media(it);
@@ -1520,7 +1494,8 @@ const fmtMin = s => s >= 3600 ? `${Math.floor(s / 3600)} 小时 ${Math.round(s %
 const loadJSON = (k, d) => { try { return Object.assign(d, JSON.parse(store.get(k) || '{}')); } catch (e) { return d; } };
 const saveJSON = (k, v) => store.set(k, JSON.stringify(v));
 
-const settings = loadJSON('settings', { limit: 0, pin: '', autoNext: true, waitForSound: false, strict: false, kid: false, listen: 'auto' });
+const settings = loadJSON('settings', { limit: 0, pin: '', autoNext: true, waitForSound: false, strict: false, kid: false });
+if (settings.listen !== 'on') settings.listen = 'off';
 const progress = loadJSON('progress', {});   // 资源名 → { ep, t, at }
 // 旧记录按数组下标保存。删除分集后，保留仍存在的分集位置，失效分集不继承秒数。
 if (window.MEDIA && !store.get('catalog-links-1')) {
@@ -1677,7 +1652,7 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
     player.continuing = continuing && sameItem && idx === nextPlayable() && player.confirmed && canAutoNext();
     player.item = id; player.idx = idx; player.t = 0; player.dur = e.duration || 0; player.locked = false; player.pulsed = false; player.upShown = false; player.endShown = false;
     player.confirmed = false; player.waiting = 0;
-    if (!sameItem) player.listen = wantListen(it);
+    if (!sameItem) player.listen = settings.listen === 'on';
     player.startMode = playbackStartMode();
     // 移除仍有焦点的旧 iframe 前把焦点还给本页，否则 WebKit 下次点入新 iframe 时可能没有 blur。
     if (document.activeElement === box.querySelector('iframe')) box.focus({ preventScroll: true });
@@ -1706,11 +1681,6 @@ function playItem(id, idx, { resume = false, instant = false, continuing = false
 
 /* 只听声音：在播放器上盖一张“正在播放”的封面卡片，只露出底部控制条。
    默认规则：18 个月以下的宝宝，儿歌自动只放声音（屏幕时间建议）。家长可在设置里改成“总是/关闭”，播放时也能随时切换。 */
-function wantListen(it) {
-  if (settings.listen === 'on') return true;
-  if (settings.listen === 'off') return false;
-  return (it.t === 'song' || it.n === 'English Fingerplays') && months < 18;
-}
 function applyListen() {
   const box = $('player'); if (!box || player.item == null) return;
   box.querySelector('.listen')?.remove();
@@ -2093,9 +2063,9 @@ function settingsGroups(inSheet) {
       <label class="cell2"><span>无法自动出声时等我点播放</span><input type="checkbox" class="switch" data-set="waitForSound" ${settings.waitForSound ? 'checked' : ''}></label>
       <label class="cell2"><span>严格模式：禁止从播放器跳到 B站</span><input type="checkbox" class="switch" data-set="strict" ${settings.strict ? 'checked' : ''}></label>
       <div class="cell2"><span>只听声音</span>
-        <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['auto', '自动'], ['on', '总是'], ['off', '关闭']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
+        <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['off', '关闭'], ['on', '总是']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
     </div>
-    <p class="group-f">iPhone 上下一集默认静音起播，点播放器右下角的喇叭开声音。打开「无法自动出声时等我点播放」后，换集时点画面中央有声播放。「只听声音」始终优先有声，选「自动」时，18 个月以下的宝宝听儿歌默认隐藏画面。单曲循环会重复本集。严格模式会阻止跳转，视频无法播放时可关闭。</p>
+    <p class="group-f">iPhone 上下一集默认静音起播，点播放器右下角的喇叭开声音。打开「无法自动出声时等我点播放」后，换集时点画面中央有声播放。默认显示视频画面，点播放器的耳机按钮可切换为「只听声音」。单曲循环会重复本集。严格模式会阻止跳转，视频无法播放时可关闭。</p>
     <p class="group-h">儿童模式</p>
     <div class="group">
       <label class="cell2"><span>儿童模式</span><input type="checkbox" class="switch" data-set="kid" ${settings.kid ? 'checked' : ''}></label>
@@ -2169,7 +2139,8 @@ const LIKE_OPTS = ['儿歌', '动画', '绘本', '小动物', '汽车', '躲猫�
 let isOwner = false;
 async function refreshRole() {
   const res = await fetch('/session',{cache:'no-store'}).catch(()=>null);
-  if (res?.status === 401) return location.reload();
+  if (family && res?.ok && res.headers.get('X-Plan') !== String(family.day || 'full')) return location.reload();
+  if (res?.status === 401 || (res?.ok && (res.headers.get('X-Family') || '') !== (family?.id || ''))) return location.reload();
   const owner = res?.headers.get('X-Role') === 'admin';
   if (isOwner && !owner) closeSheet(true);
   if (owner !== isOwner) {
@@ -2190,7 +2161,7 @@ async function showFamilyCode(button) {
       <div class="set-head"><h3>${id ? '原家庭码 '+id : '已生成家庭授权码'}</h3>
       <button type="button" class="btn btn-gray" data-dismiss-code>完成</button></div>
       <p>请先复制保存，再发给家长。${id?'':'关闭后不会再次显示这个新码。'}</p>
-      <textarea aria-label="家庭授权码" readonly rows="5" style="width:100%;padding:12px;margin:12px 0;color:var(--label);background:var(--bg);border-radius:14px;word-break:break-all;font:15px/1.5 monospace"></textarea>
+      <textarea aria-label="家庭授权码" readonly rows="${code.length<=29?2:5}" style="width:100%;padding:12px;margin:12px 0;color:var(--label);background:var(--bg);border-radius:14px;overflow-wrap:anywhere;font:16px/1.5 monospace"></textarea>
       <button type="button" class="btn btn-accent" data-copy-code style="width:100%;height:46px">复制授权码</button></div>`);
     const field = sheet.querySelector('textarea');
     field.value = code;
@@ -2215,6 +2186,7 @@ function meView() {
       <span class="me-txt"><b>${esc(name)}</b><span>${fmtAge(months)} · 今天已看 ${fmtMin(use.sec)}</span></span>
       <span class="me-edit">编辑${ic('i-right')}</span>
     </button>
+    ${accountPanel()}
     ${isOwner ? `<p class="group-h">管理员 · 家庭授权</p>
     <div class="group">
       <button type="button" class="cell2" data-issue="new"><span>生成授权码</span><b>＋</b></button>
@@ -2228,7 +2200,6 @@ function meView() {
       ${row('英语环境', profile.env || '未填写', 'data-me-edit="env"')}
       ${row('宝宝喜欢', profile.likes.length ? profile.likes.join('、') : '未填写', 'data-me-edit="likes"')}
     </div>
-    ${MEMBERSHIP ? `<div class="group me-vip"><button class="cell2" type="button" data-go-vip="1"><span class="vip-ico">${ic('i-star')}</span><span class="vip-txt"><b>成长会员</b><small>${isVip() ? '有效期到 ' + vipInfo().until : '解锁全部计划和资料 · 可用兑换码'}</small></span><b>${isVip() ? '已开通' : ''} ›</b></button></div>` : ''}
     <div class="group">
       <button class="cell2" type="button" data-ch="lib"><span>打印资料</span><b>›</b></button>
       <button class="cell2" type="button" data-elder-toggle="1"><span>老人模式</span><span class="sw${settings.elder ? ' on' : ''}" aria-hidden="true"></span></button>
@@ -2239,7 +2210,7 @@ function meView() {
     </div>
     <form action="/logout" method="post">
       <button class="btn btn-gray" style="width:100%;min-height:44px">退出登录</button>
-      <p class="group-f">退出后本机仍保留学习记录。</p>
+      <p class="group-f">${family?'换设备时请用同一邮箱登录。':'退出后本机仍保留学习记录。'}</p>
     </form>
     <div class="me-about">
       <p>版本 ${APP_VERSION}</p>
@@ -2342,7 +2313,6 @@ function render() {
   else if (view.mode === 'me') html = meView();
   else if (view.mode === 'plan') html = planView2();
   else if (view.mode === 'lib') html = libView();
-  else if (view.mode === 'vip') html = MEMBERSHIP ? vipView() : meView();
   else if (view.mode === 'done') html = doneView();
   else if (view.mode === "lesson") html = lessonView();
   else if (view.mode === 'game') html = gameView();
@@ -2460,7 +2430,11 @@ function setMonths(m) {
   if (m === months && s === stage) return;
   const changedBand = [6,30,60,72,84].some(n => (months < n) !== (m < n));
   months = m; store.set('kid-months', String(months));
-  if (s === stage && !changedBand) { syncAgeLabels(); return; }   // 同一阶段内只更新文字，不重绘页面
+  if (s === stage && !changedBand) {
+    if (view.mode === 'me' || view.mode === 'plan') render();
+    else syncAgeLabels();
+    return;
+  }
   transition(() => {
     stage = stageFor(months); rememberStage();   // 用最新月龄，避免连续快速修改时停在旧阶段
     if (view.task != null || view.mode === 'detail' || view.mode === 'search') { navStack = []; view = { mode: 'home' }; }
@@ -2479,7 +2453,7 @@ function openAgePicker() {
     const y = Math.round($('wY').scrollTop / WH), mo = Math.round($('wM').scrollTop / WH);
     return Math.min(84, y * 12 + mo);
   };
-  const apply = () => { if (done) return; done = true; const m = pickNow(); setTimeout(() => setMonths(m), 260); };
+  const apply = () => { if (done) return; done = true; setMonths(pickNow()); };
   const sheet = openSheet(`<div class="settings age-sheet">
     <div class="set-head"><h3>宝宝月龄</h3><button class="btn btn-accent sm" type="button" data-age-done="1">完成</button></div>
     <div class="wheels"><div class="wheel-hl" aria-hidden="true"></div>${col('wY', 8, '岁')}${col('wM', 12, '个月')}</div>
@@ -2502,7 +2476,7 @@ function openAgePicker() {
   [wY, wM].forEach(w => {
     let raf = 0;
     w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paint(w); hint(); }); }, { passive: true });
-    w.addEventListener('click', e => { const it = e.target.closest('.w-it'); if (it) w.scrollTo({ top: it.dataset.i * WH, behavior: reduceMotion() ? 'instant' : 'smooth' }); });
+    w.addEventListener('click', e => { const it = e.target.closest('.w-it'); if (it) w.scrollTo({ top: it.dataset.i * WH, behavior: 'instant' }); });
     w.addEventListener('keydown', e => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault(); w.scrollBy({ top: e.key === 'ArrowUp' ? -WH : WH, behavior: 'smooth' });

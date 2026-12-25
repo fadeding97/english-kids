@@ -29,6 +29,11 @@ try {
   assert.equal((await call('/',{value:prod})).status,401);
   assert.equal((await call('/',{value:code,host:live})).status,401);
   assert.equal((await call('/',{value:prod,host:live})).status,303);
+  for (const host of ['https://yokids.cn','https://www.yokids.cn']) {
+    assert.equal((await call('/',{value:prod,host})).status,303);
+    assert.equal((await call('/',{value:code,host})).status,401);
+  }
+  assert.equal((await call('/',{host:'https://other.yokids.cn'})).status,403);
   assert.equal((await call('/',{value:code,origin:'https://example.org'})).status,403);
   const result = await call('/?album=abc',{value:code.toLowerCase().replaceAll('-',' ')});
   assert.equal(result.status,303);
