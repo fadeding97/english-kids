@@ -359,7 +359,7 @@ async function saveFamily(request,db,user) {
 }
 
 export default { async fetch(request, env) {
-  const url = new URL(request.url);
+  const url = new URL(request.url);  if (url.hostname === 'jiujiu-english.pages.dev') return Response.redirect('https://yokids.cn' + url.pathname + url.search, 301);
   const accounts = env.EMAIL_AUTH === '1';
   if (accounts && !(env.DB && env.OTP_SECRET && env.RESEND_API_KEY && env.MAIL_FROM))
     return new Response('邮箱服务尚未配置，请稍后再试',{status:503,headers});
