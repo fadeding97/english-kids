@@ -27,3 +27,5 @@ CREATE TABLE IF NOT EXISTS login_events (
 );
 CREATE INDEX IF NOT EXISTS logins_family ON login_events(family,started);
 CREATE INDEX IF NOT EXISTS logins_time ON login_events(started);
+
+CREATE TABLE IF NOT EXISTS code_info (digest TEXT PRIMARY KEY REFERENCES family_codes(digest), tail TEXT, created INTEGER, paused INTEGER NOT NULL DEFAULT 0);
