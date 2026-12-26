@@ -152,3 +152,58 @@ if (family) {
     finally { button.disabled=false; }
   });
 }
+
+// 家庭账号安全。服务端只返回公开的登录编号，浏览器无需读取会话凭据。
+function securityRequest(body) {
+  return fetch('/security',{method:body?'POST':'GET',headers:{'X-Family':family.id},
+    body:body?new URLSearchParams(body):undefined,cache:'no-store'});
+}
+function changeLoginPassword() {
+  const sheet=meSheet('修改登录密码',`<form class="pw-change" method="post">
+    <input type="hidden" autocomplete="username" value="${esc(family.email)}">
+    <label>当前密码<input type="password" name="current" autocomplete="current-password" required maxlength="128"></label>
+    <label>新密码<input type="password" name="next" placeholder="10 至 128 位" autocomplete="new-password" required minlength="10" maxlength="128"></label>
+    <label>确认新密码<input type="password" name="repeat" autocomplete="new-password" required maxlength="128"></label>
+    <p class="group-f" role="status">修改成功后其他设备会退出，当前设备保持登录。</p>
+    <button class="btn btn-accent">保存新密码</button>
+  </form>`);
+  const form=sheet.querySelector('form'), note=form.querySelector('p'), button=form.querySelector('button');
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const data=new FormData(form), next=data.get('next'), current=data.get('current');
+    if (next!==data.get('repeat')) return note.textContent='两次新密码不一致';
+    if (next===current) return note.textContent='请使用与当前密码不同的新密码';
+    button.disabled=true;
+    const r=await securityRequest({current,next}).catch(()=>null);
+    button.disabled=false;
+    if (!sheet.isConnected) return;
+    if (r?.ok) { closeSheet(true); toast('密码已修改，其他设备已退出'); return; }
+    note.textContent=({401:'请重新登录',403:'当前密码不正确',429:'尝试次数过多，请稍后再试'})[r?.status] || '未能确认修改结果，请检查网络后重试';
+  };
+}
+async function showDevices() {
+  const sheet=meSheet('登录设备','<p class="group-f" role="status">正在获取登录记录…</p>');
+  const area=sheet.querySelector('.settings');
+  try {
+    const r=await securityRequest();
+    if (!r.ok) throw Error();
+    const {devices,history}=await r.json();
+    const row=(d,active)=>`<div class="cell2"><span>${esc(d.device||'早期登录 · 设备未知')}<small class="session-time">${new Date(d.started*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 登录</small></span>
+      ${d.current?'<b>当前设备</b>':active?`<button class="btn btn-gray sm" data-revoke="${esc(d.id)}">退出</button>`:`<small>${d.active?'登录中':'已退出'}</small>`}</div>`;
+    area.querySelector('p').remove();
+    area.insertAdjacentHTML('beforeend',`<div class="group">${devices.map(d=>row(d,true)).join('')}</div>
+      <p class="group-f">每次登录单独列出，同一设备的不同浏览器会分开显示。退出后该次登录无法再访问云端。</p>
+      ${devices.length>1?'<button class="btn btn-gray danger" data-revoke="others">退出其他设备</button>':''}
+      <details class="group"><summary class="cell2">最近登录记录 · 30 天内最多 10 条</summary>${history.map(d=>row(d,false)).join('')}</details>`);
+    area.onclick=async e=>{
+      const button=e.target.closest('[data-revoke]');
+      if (!button || !confirm(button.dataset.revoke==='others'?'退出除当前登录外的所有设备？':'确认退出这次登录？')) return;
+      button.disabled=true;
+      const result=await securityRequest({revoke:button.dataset.revoke}).catch(()=>null);
+      button.disabled=false;
+      if(!sheet.isConnected || sheet.closest('.closing')) return;
+      if (result?.ok || result?.status===404) return showDevices();
+      toast('退出失败，请刷新后重试');
+    };
+  } catch { area.querySelector('[role=status]').textContent='获取失败，请检查网络或重新登录。'; }
+}

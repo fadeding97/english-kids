@@ -12,11 +12,11 @@ db.exec(readFileSync('scripts/accounts.sql','utf8'));
 const DB = {
   prepare(sql) {
     const stmt=db.prepare(sql);
-    return {bind(...args) { return {first:()=>stmt.get(...args),run:()=>stmt.run(...args)}; }};
+    return {bind(...args) { return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}; }};
   },
   batch(queries) {
     db.exec('BEGIN');
-    try {queries.forEach(q=>q.run());db.exec('COMMIT');}
+    try {const result=queries.map(q=>q.run());db.exec('COMMIT');return result;}
     catch(e){db.exec('ROLLBACK');throw e;}
   }
 };
@@ -141,6 +141,38 @@ assert.equal((await call('/',{email,pass,otp:inbox.get(email)})).status,401);
   assert.equal((await call('/',{email,auth,otp:inbox.get(email),pass})).status,303);
   assert.deepEqual((await signIn(email)).h,a.h);
 }
+{
+  const email='device@example.invalid', first=await register(email), other=await signIn(email);
+  const api=(user,body)=>call('/security',body,user.key,user.h);
+  const list=async user=>(await api(user)).json();
+  assert.equal((await call('/security')).status,401);
+  assert.equal((await call('/security',null,first.key,b.h)).status,401);
+  const {devices}=await list(first);
+  assert.equal(devices.length,2);
+  assert.ok(devices[0].current);
+  assert.ok(!JSON.stringify(devices).includes('token'));
+  assert.equal((await api(b,{revoke:devices[1].id})).status,404);
+  assert.equal((await api(first,{revoke:devices[0].id})).status,404);
+  assert.equal((await api(first,{revoke:devices[1].id})).status,204);
+  assert.equal((await api(other)).status,401);
+  assert.equal((await list(first)).history.length,2);
+  const next='long-test-password-2', second=await signIn(email);
+  assert.equal((await api(first,{current:'not-correct',next})).status,403);
+  assert.equal((await api(first,{current:pass,next})).status,204);
+  assert.equal((await api(second)).status,401);
+  assert.equal((await api(first)).status,200);
+  assert.equal((await call('/',{auth:'login',email,pass})).status,401);
+  const result=await call('/',{auth:'login',email,pass:next,remember:1});
+  assert.equal(result.status,303);
+  const saved=result.headers.getSetCookie().find(c=>c.startsWith('__Host-emails=')).split(';')[0];
+  assert.match(await (await call('/?auth=login&pick=0',null,saved)).text(),/value="device@example.invalid"/);
+  assert.equal((await api(first,{revoke:'others'})).status,204);
+  assert.equal((await call('/session',null,cookie(result))).status,401);
+  assert.equal((await api(b)).status,200);
+  db.exec('DELETE FROM login_events');
+  assert.equal((await list(first)).devices[0].device,null);
+  console.log('PASS password change, device list, session isolation, logout, saved email and legacy sessions');
+}
 console.log('PASS email, OTP, sessions, single-account binding, data isolation, stale write, restore');
 
 if(process.argv.includes('--mobile')) {
@@ -181,6 +213,7 @@ if(process.argv.includes('--mobile')) {
       await p.waitForSelector('[name=otp]');
       await p.fill('[name=otp]',inbox.get(email));
     }
+    if (!old) await p.check('[name=remember]');
     await p.fill('[name=pass]',pass);
     await p.tap('section button');
     await p.waitForSelector('.tab[data-ch="me"]');
@@ -222,6 +255,23 @@ if(process.argv.includes('--mobile')) {
     assert.match(await q.innerText('.me'),/全部服务可用/);
     assert.deepEqual(await q.evaluate(()=>[months,profile.name,settings.limit,settings.pin,checks()['2025-02-01']]),[26,'小米',15,'',[0,1,2]]);
     await q.tap('[data-preferences]');
+    const dismiss=async()=>{await q.tap('.sheet-wrap:not(.closing) [data-dismiss]');await q.waitForSelector('.sheet-wrap',{state:'detached'});};
+    await q.tap('[data-account]');
+    await q.tap('[data-devices]');
+    await q.waitForSelector('[data-revoke="others"]');
+    await q.waitForTimeout(450);
+    if (process.env.SHOT) await q.screenshot({path:'../scratch/devices.png'});
+    await q.tap('[data-revoke="others"]');
+    await q.waitForSelector('[data-revoke]',{state:'detached'});
+    await q.waitForSelector('.session-time');
+    await dismiss();
+    await q.tap('[data-account]');
+    await q.tap('[data-password]');
+    await q.fill('[name=current]',pass);
+    await q.fill('[name=next]','better-test-pass');
+    await q.fill('[name=repeat]','better-test-pass');
+    await q.tap('.pw-change button');
+    await q.waitForSelector('.sheet-wrap',{state:'detached'});
     await q.tap('[data-privacy]');
     await q.waitForSelector('[data-sync]');
     await q.tap('[data-dismiss]');
@@ -238,6 +288,13 @@ if(process.argv.includes('--mobile')) {
     await q.unroute('**/sync');
     await q.tap('form[action="/logout?next=switch"] button');
     await q.waitForURL('**/?auth=login');
+    await q.tap('.saved a');
+    await q.waitForURL('**/?auth=login&pick=0');
+    assert.equal(await q.inputValue('[name=email]'),email);
+    assert.equal(await q.inputValue('[name=pass]'),'');
+    await q.tap('.forget');
+    await q.waitForURL('**/?auth=login');
+    assert.equal(await q.locator('.saved a').count(),0);
     await q.fill('[name=email]','b@example.invalid');
     await q.fill('[name=pass]',pass);
     await q.tap('section button');

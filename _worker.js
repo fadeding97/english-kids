@@ -241,17 +241,79 @@ async function validFamily(code,preview) {
 }
 
 // EMAIL_AUTH=1 仅在绑定独立数据库和邮件密钥后开启。
-function emailLogin(message='', email='', admin=false, mode='register', verify=false) {
+function deviceName(request) {
+  const ua=request.headers.get('User-Agent') || '';
+  const os=['iPhone','iPad','Android','Windows','Macintosh','Linux'].find(x=>ua.includes(x)) || '其他设备';
+  const browser=/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'浏览器';
+  return os+' · '+browser;
+}
+
+async function security(request,env,token,form) {
+  const db=env.DB, user=await familySession(db,token);
+  const fail=status=>new Response(null,{status,headers});
+  if (!user || user.id!==request.headers.get('X-Family')) return fail(401);
+  const me=await hash(token), now=Math.floor(Date.now()/1000), id=user.id;
+  if (!form) {
+    // 旧会话是固定 30 天有效期，无需猜测设备信息。
+    await db.prepare(`INSERT OR IGNORE INTO login_events(family,session,started)
+      SELECT family,token,expires-2592000 FROM sessions WHERE family=? AND expires>?`).bind(id,now).run();
+    const {results}=await db.prepare(`SELECT e.id,e.device,e.started,coalesce(e.session=?,0) AS current,
+      coalesce(s.expires>?,0) AS active FROM login_events e LEFT JOIN sessions s ON s.token=e.session
+      WHERE e.family=? AND e.started>? ORDER BY e.started DESC,e.rowid DESC`).bind(me,now,id,now-2592000).all();
+    return Response.json({devices:results.filter(x=>x.active).sort((a,b)=>b.current-a.current),history:results.slice(0,10)},{headers});
+  }
+  const revoke=form.get('revoke');
+  if (revoke) {
+    const result=await db.prepare(`DELETE FROM sessions WHERE family=? AND token<>? AND
+      (?='others' OR token=(SELECT session FROM login_events WHERE family=? AND id=?))`).bind(id,me,revoke,id,revoke).run();
+    return fail(revoke==='others' || result.meta.changes ? 204 : 404);
+  }
+  const pass=form.get('current')||'', next=form.get('next')||'';
+  if (pass.length<10 || pass.length>128 || next.length<10 || next.length>128 || pass===next) return fail(400);
+  const key=await hash(env.OTP_SECRET+'|change|'+id);
+  if (await hourlyCount(db,key,now)>10) return fail(429);
+  const row=await db.prepare('SELECT salt,verifier FROM family_passwords WHERE family=?').bind(id).first();
+  if (!row || row.verifier!==await passwordHash(pass,row.salt)) return fail(403);
+  const salt=crypto.randomUUID(), verifier=await passwordHash(next,salt);
+  const [updated]=await db.batch([
+    db.prepare(`UPDATE family_passwords SET salt=?,verifier=? WHERE family=? AND verifier=?
+      AND EXISTS(SELECT 1 FROM sessions WHERE token=? AND family=? AND expires>?)`).bind(salt,verifier,id,row.verifier,me,id,now),
+    db.prepare('DELETE FROM sessions WHERE family=? AND token<>? AND EXISTS(SELECT 1 FROM family_passwords WHERE family=? AND verifier=?)').bind(id,me,id,verifier),
+    db.prepare('DELETE FROM mail_limits WHERE ip=?').bind(key)
+  ]);
+  return fail(updated.meta.changes ? 204 : 409);
+}
+
+async function hourlyCount(db,key,now) {
+  return (await db.prepare(`INSERT INTO mail_limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET
+    count=CASE WHEN hour=excluded.hour THEN count+1 ELSE 1 END,hour=excluded.hour RETURNING count`)
+    .bind(key,Math.floor(now/3600)).first()).count;
+}
+
+const validEmail = email=>email.length<=254 && /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email);
+function savedEmails(request) {
+  const raw=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-emails=([^;]+)/)?.[1] || '';
+  return raw.split('|').filter(validEmail).slice(0,4);
+}
+function saveEmails(response,list) {
+  response.headers.append('Set-Cookie','__Host-emails='+list.slice(0,4).join('|')+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age='+(list.length?7776000:0));
+  return response;
+}
+
+function emailLogin(message='', email='', admin=false, mode='register', verify=false, saved=[]) {
   const signingIn = mode==='login', reset = mode==='reset';
   const title = signingIn ? '邮箱密码登录' : reset ? '设置或重置密码' : '注册新账号';
   const mail = `<input type="hidden" name="auth" value="${mode}">
     <nav><strong>${title}</strong><a href="/?auth=${signingIn?'register':'login'}">${signingIn?'注册新账号':'已有账号？去登录'}</a></nav>
+    ${signingIn && saved.length ? `<div class="saved">${saved.map((address,i)=>`<a href="/?auth=login&amp;pick=${i}">${address[0]}***${address.slice(address.indexOf('@'))}</a>`).join('')}</div>` : ''}
     ${verify ? `<small>验证码已发送至 ${email}，10 分钟内有效。</small>
       <input type="hidden" name="email" autocomplete="username" value="${email}">
       <label>邮箱验证码<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>`
     : `<label>家长邮箱<input type="email" name="email" value="${email}" placeholder="请输入常用邮箱" autocomplete="username" required maxlength="254"></label>`}
     ${verify||signingIn ? `<label>${verify?'设置新密码':'密码'}<input name="pass" type="password" autocomplete="${verify?'new':'current'}-password" placeholder="${verify?'10 至 128 位':'请输入密码'}" minlength="10" maxlength="128" required></label>` : ''}
+    ${verify||signingIn ? '<label class="remember"><input name="remember" type="checkbox">在这台设备记住邮箱（90 天）</label>':''}
     <button>${signingIn?'登录':verify?(reset?'保存新密码并登录':'注册并登录'):'获取验证码'}</button>
+    ${signingIn && saved.length ? '<button class="forget" form="forget" name="forget" value="1">清除已记住的邮箱</button>':''}
     ${verify ? `<a href="/?auth=${mode}">更换邮箱或重新发送</a>` : signingIn ? '<a href="/?auth=reset">首次设置或忘记密码？</a>' :
       reset ? '<small>验证原邮箱即可设置密码，授权和学习记录会保留。重设后其他设备需重新登录。</small>' :
       '<small>验证邮箱并设置密码后，下次可直接用密码登录。前 7 天体验每日计划，之后仍可自由看视频、玩游戏。在「我的」填写授权码可使用全年计划。</small>'}`;
@@ -262,14 +324,12 @@ async function verifyEmail(env,request,form) {
   const mode = form.get('auth') || 'register';
   if (!['register','login','reset'].includes(mode)) return emailLogin('请选择登录方式');
   const email = (form.get('email') || '').trim().toLowerCase();
-  if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) return emailLogin('请输入有效邮箱','',false,mode);
+  if (!validEmail(email)) return emailLogin('请输入有效邮箱','',false,mode);
   const show = (message,verify=false)=>emailLogin(message,email,false,mode,verify);
   const db = env.DB, now = Math.floor(Date.now()/1000);
   const proof = code => hash(env.OTP_SECRET+'|'+mode+'|'+email+'|'+code);
   const ip = request.headers.get('CF-Connecting-IP');
-  const limit = async key => (await db.prepare(`INSERT INTO mail_limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET
-    count=CASE WHEN hour=excluded.hour THEN count+1 ELSE 1 END,hour=excluded.hour RETURNING count`)
-    .bind(key,Math.floor(now/3600)).first()).count;
+  const limit = key=>hourlyCount(db,key,now);
   if (mode==='login' || form.has('otp')) {
     const pass = form.get('pass') || '';
     if (pass.length<10 || pass.length>128) return show('密码长度应为 10 至 128 位',mode!=='login');
@@ -298,17 +358,20 @@ async function verifyEmail(env,request,form) {
       setup.push(db.prepare('DELETE FROM sessions WHERE family=?').bind(id),
         db.prepare('INSERT INTO family_passwords VALUES(?,?,?)'+(mode==='reset'?' ON CONFLICT(family) DO UPDATE SET salt=excluded.salt,verifier=excluded.verifier':'')).bind(id,salt,verifier));
     }
-    const token = await hash(crypto.randomUUID());
+    const token = await hash(crypto.randomUUID()), session=await hash(token);
     await db.batch([...setup,
       db.prepare('DELETE FROM mail_limits WHERE ip=?').bind(key),
       db.prepare('INSERT OR IGNORE INTO plan_trials SELECT id,? FROM families WHERE email=? AND grant_id IS NULL').bind(trialDay(),email),
-      db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families JOIN family_passwords ON family=id WHERE email=? AND verifier=?').bind(await hash(token),now+2592000,email,verifier),
+      db.prepare('INSERT INTO sessions SELECT ?,id,? FROM families JOIN family_passwords ON family=id WHERE email=? AND verifier=?').bind(session,now+2592000,email,verifier),
+      db.prepare('INSERT INTO login_events(family,session,device,started) SELECT family,token,?,? FROM sessions WHERE token=?').bind(deviceName(request),now,session),
+      db.prepare('DELETE FROM login_events WHERE started<=?').bind(now-2592000),
       db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
       db.prepare('DELETE FROM challenges WHERE created<=?').bind(now-600),
       db.prepare('DELETE FROM mail_limits WHERE hour<?').bind(Math.floor(now/3600)-1)
     ]);
     const result = redirect('/',token);
     result.headers.append('Set-Cookie','__Host-registered=1; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000');
+    if (form.has('remember')) saveEmails(result,[email,...savedEmails(request).filter(x=>x!==email)]);
     return result;
   }
   if (await limit(await hash(env.OTP_SECRET+'|'+ip))>12) return show('发送次数过多，请稍后再试');
@@ -389,6 +452,8 @@ export default { async fetch(request, env) {
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
         Number(request.headers.get('content-length')) > 2048) return new Response(null,{status:400,headers});
     const form = new URLSearchParams(await request.text());
+    if (accounts && url.pathname==='/security') return security(request,env,token,form);
+    if (accounts && url.pathname==='/' && form.has('forget')) return saveEmails(new Response(null,{status:303,headers:{...headers,Location:"/?auth=login"}}),[]);
     if (url.pathname === '/issue') {
       if (!token || !await owner(token)) return new Response(null,{status:403,headers});
       const id = form.get('id');
@@ -429,6 +494,7 @@ export default { async fetch(request, env) {
     return login(true);
   }
   if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers});
+  if (accounts && url.pathname==='/security') return security(request,env,token);
   const isAdmin = !!token && await owner(token);
   const user = accounts && !isAdmin ? await familySession(env.DB,token) : null;
   if (!isAdmin && (accounts ? !user : !token || !await allowed(token))) {
@@ -436,7 +502,9 @@ export default { async fetch(request, env) {
       if (!accounts) return login(false);
       const mode = url.searchParams.get('auth');
       const remembered = request.headers.get('Cookie')?.includes('__Host-registered=1');
-      return emailLogin('','',false,['register','login','reset'].includes(mode)?mode:remembered?'login':'register');
+      const saved=savedEmails(request), pick=url.searchParams.get('pick');
+      const email=mode==='login' && /^[0-3]$/.test(pick)?saved[Number(pick)]:'';
+      return emailLogin('',email,false,['register','login','reset'].includes(mode)?mode:remembered?'login':'register',false,saved);
     }
     return new Response(null,{status:401,headers});
   }
@@ -492,7 +560,7 @@ function login(error,admin=false,mail,message) {
 <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
 ${error&&admin?'<p role="alert">账号或密码错误</p>':''}
 <button>管理员登录</button></form><small>管理员登录保留一小时。</small></details>
-<section><form method="post">${mail ? ((message&&!admin?'<p role="alert">'+message+'</p>':'')+mail+'</form>') : `
+<form hidden id="forget" action="/" method="post"></form><section><form method="post">${mail ? ((message&&!admin?'<p role="alert">'+message+'</p>':'')+mail+'</form>') : `
 <label for="code">家庭授权码</label>
 <input type="password" id="code" name="code" placeholder="粘贴家庭授权码" autocomplete="current-password" maxlength="160" required>
 ${error&&!admin?'<p role="alert">授权码无效或已停用，请核对后重试。</p>':''}
@@ -513,6 +581,8 @@ details,summary{order:1}
 details[open]~section,details[open] summary span:first-child,details:not([open]) summary span:last-child{display:none}
 summary{display:block;text-align:center;color:#ac2036;margin-top:20px;border-top:1px solid #eee;padding-top:16px;cursor:pointer;min-height:48px}
 nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}section a{display:block;color:#ac2036;padding:10px 0;text-align:center}section label{display:block;margin-top:10px}
+.saved{display:flex;gap:6px;flex-wrap:wrap}.saved a{font-size:13px;padding:7px 10px;border-radius:12px;overflow-wrap:anywhere;background:#fff5e1;text-decoration:none}
+section .remember,.forget{font-size:14px;font-weight:400;color:#706458}.remember input{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle;accent-color:#ef203e}.forget{background:none;padding:6px}
 summary::-webkit-details-marker{display:none}
 input{background:#fff9ef;border:1px solid #e3dacf}button{background:#ef203e;color:white;border:none;font-weight:700}
 small{display:block;margin-top:14px;color:#706458}p{color:#b81932;margin:8px 0}

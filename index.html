@@ -1034,6 +1034,9 @@ body:not(.has-mini) .main:has(.preferences) { padding-bottom:calc(28px + env(saf
 .me .me-list i .ico { color:#ac5e20; width:19px; height:19px }
 .me-list button:nth-child(2) i .ico { color:#386db6 }
 .me-list button:nth-child(3) i .ico { color:#237c67 }
+.pw-change { display:grid; gap:12px }
+.pw-change input[type=password] { display:block; width:100%; font:inherit; font-size:16px; color:inherit; background:var(--card); border:1px solid var(--sep); border-radius:14px; padding:12px; margin-top:6px }
+.session-time { display:block; margin-top:4px; font-size:12px; color:var(--label-2) }
 .me-actions { display:grid; gap:10px; padding-top:8px }
 .me-actions button { min-height:50px; background:var(--fun-card); font-weight:600; border-radius:18px; text-align:center; box-shadow:0 3px #7447110d }
 .me-actions button:last-child { color:var(--accent) }
@@ -1273,7 +1276,7 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=profile4"></script>
+<script src="js/account.js?v=security1"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
@@ -2350,7 +2353,9 @@ function openReport() {
 function openAccount() {
   meSheet('账号与安全',`<div class="group">
     <div class="cell2"><span>登录账号</span><b style="overflow-wrap:anywhere">${family ? esc(family.email) : isOwner ? '管理员' : '家庭账号'}</b></div>
-    ${family?'<button class="cell2 link" data-reset-login="1">用邮箱重设登录密码</button>':''}
+    ${family?`<button class="cell2" data-password="1">修改登录密码 ${ic('i-right')}</button>
+      <button class="cell2" data-devices="1">登录设备与记录 ${ic('i-right')}</button>
+      <button class="cell2 link" data-reset-login="1">忘记密码？用邮箱重设</button>`:''}
   </div><p class="group-f">${family?'重设需验证邮箱，成功后其他设备将退出登录。':'如需更换账号，请返回设置页底部。'}</p>`);
 }
 function openPrivacy() {
@@ -2732,6 +2737,8 @@ document.addEventListener('click', e => {
   if (t.dataset.privacy) return openPrivacy();
   if (t.dataset.controls) return openSettings('controls');
   if (t.dataset.leave) return leaveAccount(t.dataset.leave);
+  if (family && t.dataset.password) return changeLoginPassword();
+  if (family && t.dataset.devices) return showDevices();
   if (t.dataset.resetLogin) return leaveAccount('reset');
   if (t.dataset.openSettings) return openSettings(t.dataset.openSettings);
   if (t.dataset.issue) return showFamilyCode(t);
@@ -2829,6 +2836,7 @@ document.addEventListener('input', e => { if (e.target.id === 'mq') onSearch(e.t
 // 只允许链接到本站已有专辑。保持家长设置，等用户点播放才加载播放器。
 // 从浏览器历史缓存恢复时，重新核对登录状态。
 window.addEventListener('pageshow',refreshRole);
+if (family) document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshRole(); });
 const albumId = new URLSearchParams(location.search).get('album');
 if (albumId && !settings.kid && !settings.elder) {
   // 兼容之前分享的专辑地址，旧编号只用来定位条目，不再请求旧播放器。

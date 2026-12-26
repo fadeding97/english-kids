@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Prepare preview login history
+      - name: Verify preview settings (read only)
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -37,10 +37,6 @@ jobs:
           prod = (project['deployment_configs']['production'].get('d1_databases') or {}).get('DB',{})
           if prod.get('id')==db:
               raise SystemExit('Preview must use a separate database')
-          api(path+'/query',{'sql':'CREATE INDEX IF NOT EXISTS sessions_family ON sessions(family)'})
-          api(path+'/query',{'sql':'CREATE TABLE IF NOT EXISTS login_events ( id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), family TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, session TEXT UNIQUE REFERENCES sessions(token) ON DELETE SET NULL, device TEXT, started INTEGER NOT NULL )'})
-          api(path+'/query',{'sql':'CREATE INDEX IF NOT EXISTS logins_family ON login_events(family,started)'})
-          api(path+'/query',{'sql':'CREATE INDEX IF NOT EXISTS logins_time ON login_events(started)'})
           rows = api(path+'/query',{'sql':"SELECT name FROM sqlite_master WHERE type='table'"})[0]['results']
           if not {'families','sessions','challenges','mail_limits','plan_trials','family_passwords','family_codes','login_events'} <= {r['name'] for r in rows}:
               raise SystemExit('Missing tables')
