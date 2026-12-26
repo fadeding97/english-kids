@@ -191,6 +191,11 @@ if(process.argv.includes('--mobile')) {
   try {
     const p=await login(true);
     assert.match(await p.innerText('.me-txt'),/小米/);
+    assert.deepEqual(await p.locator('.me-stats b').allTextContents(),['1','3','0']);
+    await p.tap('.me-gold [data-bind]');
+    await p.waitForSelector('#bind-code');
+    await p.tap('[data-dismiss]');
+    await p.waitForSelector('.sheet-wrap',{state:'detached'});
     await p.waitForFunction(()=>document.querySelector('#sync-status')?.textContent==='已同步');
     await p.tap('.tab[data-ch="home"]');
     await p.waitForSelector('.td-task');

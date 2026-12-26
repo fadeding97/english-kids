@@ -795,7 +795,7 @@ body.fun .pl-adv { border-radius: 16px; }
 /* ---------- 其他页面统一：奶油底、圆体标题、白色胖圆角卡片 ---------- */
 body.fun .page-h { border-bottom: 0; }
 body.fun .page-h h1, body.fun .sec-h { font-family: var(--round); font-weight: 900; color: var(--fun-ink); }
-body.fun .group, body.fun .me .group, body.fun .me-card { background: var(--fun-card); border-radius: 20px; box-shadow: 0 4px 0 rgba(120, 90, 50, .12); }
+body.fun .group, body.fun .me .group { background: var(--fun-card); border-radius: 20px; box-shadow: 0 4px 0 rgba(120, 90, 50, .12); }
 body.fun .td-week { background: var(--fun-card); border-radius: 20px; box-shadow: 0 4px 0 rgba(120, 90, 50, .12); }
 body.fun .album .art.u { border-radius: 26px; box-shadow: 0 6px 0 color-mix(in srgb, var(--u) 70%, #000); }
 body.fun .player-bar .icon-btn { background: var(--fun-card); box-shadow: 0 3px 0 rgba(120, 90, 50, .14); }
@@ -965,17 +965,49 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 @media (max-width: 760px) { .grid-h > div > p { display: none; } }
 
 /* ---------- 我的 ---------- */
-.me { max-width: 640px; }
-.me .group { background: var(--card); }
-.me-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px; border-radius: 14px; background: var(--card); text-align: left; margin-top: 6px; }
-.me-card:active { transform: scale(.98); transition: transform .18s var(--press); }
-.me-ava { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #8E8CF5, #5B4BD8); }
-.me-ava .ico { width: 28px; height: 28px; stroke-width: 2; }
-.me-txt { display: grid; gap: 2px; min-width: 0; }
-.me-txt b { font-size: 20px; font-weight: 700; }
-.me-txt span { font-size: 13px; color: var(--label-2); }
-.me-edit { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: var(--label-2); }
-.me-edit .ico { width: 13px; height: 13px; stroke-width: 2.6; }
+.me { width:100%; max-width:640px; margin:auto; min-width:0; color:var(--fun-ink); font-size:15px; line-height:1.5 }
+.me-sky { height:221px; position:relative; padding:18px 22px; background:linear-gradient(#bce8ff,#edfbff); color:#204866; border-radius:24px; overflow:hidden }
+.me-scene { position:absolute; bottom:0; left:0; width:100%; height:172px; pointer-events:none }
+.me-line,.me-profile,.me-list button { display:flex; align-items:center; gap:12px; position:relative }
+.me-line { justify-content:space-between }
+.me-line h1 { font-size:26px }
+.me h2 { font-size:17px }
+.me-gear { display:grid; place-items:center; width:40px; height:40px; background:#ffffffad; border-radius:50% }
+.me-profile { margin-top:16px; max-width:100% }
+.me-avatar { flex:none; width:76px; height:76px; overflow:hidden; background:#fff3ca; border:4px solid white; border-radius:50%; box-shadow:0 4px #4171891a }
+.me-avatar .chick { width:115%; margin:-10% -7% }
+.me-txt { display:grid; min-width:0; font-size:14px }
+.me-txt b { font-size:22px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.me-txt .ico { width:16px; height:16px }
+.me section { position:relative; margin-bottom:15px; padding:16px 18px; border-radius:22px; background:var(--fun-card); box-shadow:0 3px #7447110d,0 6px 16px #70460c05 }
+.me-sky + section { margin-top:-28px }
+.me-sync { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--fun-ink); max-width:60%; padding:10px 0; margin:-10px 0 }
+.me-sync .ico { width:17px; color:#43aa88 }
+.me-stats,.me .shortcuts { display:flex; text-align:center }
+.me-stats { margin:13px -12px 2px; font-size:13px; color:var(--label-2) }
+.me-stats > *, .shortcuts button { flex:1; text-align:center }
+.me-stats b { display:block; color:var(--fun-ink); font:800 28px/1.3 var(--round) }
+.me-stats > * + * { border-left:1px solid var(--fill-2) }
+.me .me-gold { background:linear-gradient(110deg,#ffe8a3,#fff1d4); color:#6b4211; padding:14px; gap:10px }
+.me-gold div,.me-list span { flex:1 }
+.me-gold small { display:block; font-size:12px }
+.me-gold button { background:#fffaf0; font-size:13px; font-weight:700; padding:10px 12px; border-radius:30px }
+.me .shortcuts { padding:15px 6px; font-weight:600; font-size:14px }
+.me .shortcuts svg { display:block; margin:0 auto 6px; width:44px; height:44px }
+.me .me-list { padding:3px 17px }
+.me-list button { width:100%; min-height:52px; font-weight:600 }
+.me-list button + button { border-top:1px solid var(--fill-2) }
+.me-list .ico { color:#947c67; width:22px; height:22px }
+.me-list .ico:last-child { color:var(--label-3); width:16px }
+.me-list small { color:var(--label-2); font-weight:400 }
+@media(max-width:760px) {
+  .me-sky { margin:calc(-14px - env(safe-area-inset-top,0px)) -16px 0; padding-top:calc(18px + env(safe-area-inset-top,0px)); height:calc(221px + env(safe-area-inset-top,0px)); border-radius:0 }
+}
+@media(max-width:360px) {
+  .me .me-gold { padding:12px 8px; gap:6px; font-size:14px }
+  .me-gold svg { width:32px }
+  .me-gold button { padding:9px 7px }
+}
 .me-bar { height: 6px; margin: 0 14px 14px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
 .me-bar i { display: block; height: 100%; border-radius: 3px; background: #34C759; }
 .me-bar.low i { background: var(--accent); }
@@ -1120,6 +1152,13 @@ a.cell2 { text-decoration: none; }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-me-gear" viewBox="0 0 24 24"><path d="M9 3l3-1 3 1 1 2 3 1 2 4-1 2 1 3-2 3-3 1-1 2H9l-1-2-3-1-2-3 1-3-1-2 2-4 3-1z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></symbol>
+  <symbol id="i-me-edit" viewBox="0 0 24 24"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z"/></symbol>
+  <symbol id="i-me-cloud" viewBox="0 0 24 24"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 5 5 0 0 1 0 10H8M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-me-baby" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 2q-4 5 1 5M8 11v1m8-1v1m-7 3q3 3 6 0"/></symbol>
+  <symbol id="i-me-time" viewBox="0 0 24 24"><path d="M3 4h18v14H3zM9 21h6M10 8l5 3-5 3z"/></symbol>
+  <symbol id="i-me-elder" viewBox="0 0 24 24"><path d="M2 13l2-8m18 8-2-8M2 14a4 4 0 1 0 8 0 4 4 0 1 0-8 0M14 14a4 4 0 1 0 8 0 4 4 0 1 0-8 0M10 14q2-3 4 0"/></symbol>
+  <symbol id="i-me-safe" viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
@@ -1192,14 +1231,14 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=email1"></script>
+<script src="js/account.js?v=profile2"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
 <script src="data/annual.js"></script>
-<script src="js/plan-app.js?v=email1"></script>
+<script src="js/plan-app.js?v=profile2"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
 <script>
@@ -2094,7 +2133,9 @@ async function settingsClick(b, refresh, root) {
     } else if (b.dataset.limit != null) {
       settings.limit = Number(b.dataset.limit); saveJSON('settings', settings);
       root.querySelectorAll('[data-limit]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-      updateQuota(); if (!root.classList.contains('sheet')) refresh();
+      updateQuota();
+      if ($('me-limit')) $('me-limit').textContent = limitText();
+      if (!root.classList.contains('sheet')) refresh();
     } else if (b.dataset.resetToday) {
       rollDay(); use.sec = 0; use.bonus = 0; saveJSON('usage', use); toast('今天已重新计时'); refresh();
     } else if (b.dataset.setPin) {
@@ -2174,40 +2215,69 @@ async function showFamilyCode(button) {
   } catch { toast('网络异常，请重试'); }
   finally { button.disabled = false; }
 }
+const limitText = () => settings.limit ? '每天 '+settings.limit+' 分钟' : '不限时';
 function meView() {
   rollDay();
-  const name = profile.name || '宝宝';
-  const l = lvPick && lvOf(lvPick), sl = STAGE_LV[stageFor(months)] || [];
-  const row = (label, val, attrs) => `<button class="cell2" type="button" ${attrs}><span>${label}</span><b>${esc(val)} ›</b></button>`;
-  return `${pageHead('我的', '', false)}
-  <div class="settings me">
-    <button class="me-card" type="button" data-me-edit="name">
-      <span class="me-ava">${profile.name ? esc(profile.name.slice(0, 1)) : ic('i-user')}</span>
-      <span class="me-txt"><b>${esc(name)}</b><span>${fmtAge(months)} · 今天已看 ${fmtMin(use.sec)}</span></span>
-      <span class="me-edit">编辑${ic('i-right')}</span>
-    </button>
-    ${accountPanel()}
-    ${isOwner ? `<p class="group-h">管理员 · 家庭授权</p>
+  const days = Object.values(checks()).filter(day=>day.length);
+  const total = days.reduce((n,day)=>n+day.length,0);
+  const count = Object.keys(stickers()).length;
+  const status = isOwner ? '管理员 · 全部服务可用' : fullAccess ? '已授权 · 全部服务可用'
+    : trialOver() ? '体验已结束 · 可继续看视频' : '免费体验还剩 '+(8-trialNumber())+' 天';
+  return `<div class="me">
+    <div class="me-sky">
+      <svg class="me-scene" preserveAspectRatio="none" viewBox="0 0 390 172" aria-hidden=true>
+<defs><g id="meCloud" fill="white"><rect width="65" height="14" rx="7"/><circle cx="24" r="13"/><circle cx="41" cy="-4" r="16"/></g><g id="meFlower"><path d="M0 2v12" stroke="#67ae49" stroke-width="2"/><path d="M0 0v-4M0 0h4M0 0v4M0 0h-4" stroke="white" stroke-width="6" stroke-linecap="round"/><circle r="3" fill="#ffd34d"/></g></defs>
+<circle cx="308" cy="48" r="32" fill="#ffe594" opacity=".48"/><circle cx="308" cy="48" r="23" fill="#ffcf53"/><use href="#meCloud" x="247" y="64"/><use href="#meCloud" x="350" y="87"/><path fill="#bce984" d="M0 116 Q60 90 150 120 T305 114 Q356 91 390 98V172H0"/><path fill="#99d970" d="M0 137 Q80 105 194 134 T390 123V172H0"/>
+<use href="#meFlower" x="335" y="114"/><use href="#meFlower" x="359" y="123"/><use href="#meFlower" x="39" y="124"/></svg>
+      <div class="me-line"><h1>我的</h1><button class="me-gear" data-open-settings="1" aria-label="家长设置">${ic('i-me-gear')}</button></div>
+      <button class="me-profile" data-profile="1">
+        <span class="me-avatar">${chick()}</span>
+        <span class="me-txt"><b>${esc(profile.name || '宝宝')} ${ic('i-me-edit')}</b><span>${fmtAge(months)} · 英语启蒙</span></span>
+      </button>
+    </div>
+    <section>
+      <div class="me-line"><h2>成长足迹</h2>${family?`<button class="me-sync" data-sync>${ic('i-me-cloud')}<span id="sync-status">${store.status()}</span></button>`:'<small>本机记录</small>'}</div>
+      <div class="me-stats"><span><b>${days.length}</b>陪伴天数</span><span><b>${total}</b>完成任务</span><button data-stickers="1"><b>${count}</b>收集贴纸</button></div>
+    </section>
+    <section class="me-gold me-line">
+      <svg width="42" viewBox="0 0 48 48"><path d="M11 27 6 46l12-5 6 6 5-18M22 28l7 19 5-6 10 3-9-19" fill="#ff8161"/><circle cx="24" cy="20" r="19" fill="#f5ac22"/><circle cx="24" cy="19" r="15" fill="#ffd455" stroke="#ffeeb4" stroke-width="2"/><path d="m24 7 4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1" fill="#fff"/></svg>
+      <div><b>全年启蒙计划</b><small>${status}</small></div>
+      ${fullAccess ? '<button data-benefits="1">查看权益</button>' : '<button data-bind="1">输入授权码</button>'}
+    </section>
+    <section class="shortcuts">
+<button data-stickers="1"><svg viewBox="0 0 50 50"><rect x="6" y="6" rx="10" width="38" height="39" fill="#f39637" transform="rotate(-10 25 25)"/><rect x="8" y="4" width="37" height="40" rx="9" fill="#ffd05d" transform="rotate(6 25 25)"/><path d="m26 10 5 9 10 2-8 7 2 10-9-5-10 5 2-10-8-7 11-2" fill="#fff"/><path d="M22 25v1m8-1v1" stroke="#994f29" stroke-width="3" stroke-linecap="round"/></svg>贴纸册</button>
+<button data-me-hist="1"><svg viewBox="0 0 50 50"><circle cx="25" cy="26" r="21" fill="#548ae6"/><circle cx="25" cy="24" r="21" fill="#86bdff"/><circle cx="25" cy="24" r="16" fill="#f7fbff"/><path d="M25 13v12l8 4" fill="none" stroke="#4984e7" stroke-width="4" stroke-linecap="round"/></svg>观看记录</button>
+<button data-ch="lib"><svg viewBox="0 0 50 50"><rect x="10" y="3" width="30" height="25" rx="4" fill="#96dfc8"/><rect x="3" y="14" width="44" height="24" rx="7" fill="#42b899"/><rect x="3" y="14" width="44" height="20" rx="7" fill="#6ad7b6"/><circle cx="37" cy="21" r="2" fill="#fff"/><rect x="11" y="27" width="28" height="19" rx="3" fill="#e3fff5" stroke="#42b899" stroke-width="2"/><path d="M17 34h16M17 39h10" stroke="#42b899" stroke-width="2"/></svg>打印资料</button></section>
+    ${isOwner ? `<section class="settings"><h2>管理员工具</h2>
     <div class="group">
       <button type="button" class="cell2" data-issue="new"><span>生成授权码</span><b>＋</b></button>
       <details><summary class="cell2">查看原有家庭码 ›</summary>
         <div class="cell2"><select id="familyNumber" aria-label="家庭码编号">${Array.from({length:20},(_,i)=>`<option>P${String(i+1).padStart(2,'0')}</option>`).join('')}</select>
         <button type="button" class="btn btn-gray" data-issue="old">查看</button></div></details>
-    </div>` : ''}
-    <p class="group-h">宝宝信息</p>
-    <div class="group">
-      ${row('月龄', fmtAge(months), 'data-age-pick="1"')}
-      ${row('英语环境', profile.env || '未填写', 'data-me-edit="env"')}
-      ${row('宝宝喜欢', profile.likes.length ? profile.likes.join('、') : '未填写', 'data-me-edit="likes"')}
-    </div>
-    <div class="group">
-      <button class="cell2" type="button" data-ch="lib"><span>打印资料</span><b>›</b></button>
-      <button class="cell2" type="button" data-elder-toggle="1"><span>老人模式</span><span class="sw${settings.elder ? ' on' : ''}" aria-hidden="true"></span></button>
-      <button class="cell2" type="button" data-stickers="1"><span>贴纸册</span><b>${Object.keys(stickers()).length} 个 ›</b></button>
-      <button class="cell2" type="button" data-me-hist="1"><span>观看记录</span><b>${Object.keys(progress).length} 条 ›</b></button>
-      <button class="cell2" type="button" data-open-settings="1"><span>每天观看时长</span><b>${settings.limit ? settings.limit + ' 分钟' : '不限'} ›</b></button>
-      <button class="cell2" type="button" data-open-settings="1"><span>家长设置</span><b>›</b></button>
-    </div>
+    </div></section>` : ''}
+    <section class="me-list">
+      <button data-profile="1">${ic('i-me-baby')}<span>宝宝资料</span>${ic('i-right')}</button>
+      <button data-open-settings="1">${ic('i-me-time')}<span>观看管理</span><small id="me-limit">${limitText()}</small>${ic('i-right')}</button>
+      <button data-elder-toggle="1" role="switch" aria-checked="${!!settings.elder}">${ic('i-me-elder')}<span>老人模式</span><i class="sw${settings.elder?' on':''}"></i></button>
+      <button data-account="1">${ic('i-me-safe')}<span>账号与安全</span>${ic('i-right')}</button>
+    </section>
+  </div>`;
+}
+function meSheet(title,content) {
+  const sheet = openSheet(`<div class="settings"><div class="set-head"><h3>${title}</h3><button class="btn btn-gray sm" data-dismiss>完成</button></div>${content}</div>`);
+  sheet.querySelector('[data-dismiss]').onclick = () => closeSheet(true);
+}
+function openProfile() {
+  const row = (label, val, attrs) => `<button class="cell2" type="button" ${attrs}><span>${label}</span><b>${esc(val)} ›</b></button>`;
+  meSheet('宝宝资料',`<div class="group">
+    ${row('小名',profile.name || '宝宝','data-me-edit="name"')}
+    ${row('月龄',fmtAge(months),'data-age-pick="1"')}
+    ${row('英语环境',profile.env || '未填写','data-me-edit="env"')}
+    ${row('宝宝喜欢',profile.likes.join('、') || '未填写','data-me-edit="likes"')}
+  </div>`);
+}
+function openAccount() {
+  meSheet('账号与安全',`${accountPanel()}
     <form action="/logout" method="post">
       <button class="btn btn-gray" style="width:100%;min-height:44px">退出登录</button>
       <p class="group-f">${family?'换设备时请用同一邮箱登录。':'退出后本机仍保留学习记录。'}</p>
@@ -2218,7 +2288,7 @@ function meView() {
       <p>封面和视频来自 B站，由 B站播放器播放，本站不存储视频。</p>
       <p>小游戏卡通图标来自 Twemoji（CC-BY 4.0）。</p>
     </div>
-  </div>`;
+`);
 }
 /* 编辑宝宝信息：小名、英语环境、喜好（底部弹出） */
 function openMeEdit(kind) {
@@ -2226,7 +2296,7 @@ function openMeEdit(kind) {
   if (kind === 'name') {
     const sh = openSheet(`<div class="settings"><div class="set-head"><h3>宝宝的小名</h3><button class="btn btn-accent sm" type="button" data-me-save="1">完成</button></div>
       <div class="group"><label class="cell2" for="meName"><span>小名</span><input id="meName" class="me-input" type="text" maxlength="12" placeholder="比如 豆豆" value="${esc(profile.name)}"></label></div>
-      <p class="group-f">只保存在这台设备上。</p></div>`);
+      <p class="group-f">${family?'小名将随账号同步。':'只保存在这台设备上。'}</p></div>`);
     const inp = sh.querySelector('#meName'); setTimeout(() => inp.focus(), 50);
     sh.querySelector('[data-me-save]').addEventListener('click', () => { profile.name = inp.value.trim(); save(); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { profile.name = inp.value.trim(); save(); } });
@@ -2565,6 +2635,9 @@ document.addEventListener('click', e => {
   if (t.dataset.resType) { store.set('res-type', t.dataset.resType); view = { mode: 'type', value: t.dataset.resType }; render(); return; }
   if (t.dataset.openSettings) return openSettings();
   if (t.dataset.issue) return showFamilyCode(t);
+  if (t.dataset.profile) return openProfile();
+  if (t.dataset.account) return openAccount();
+  if (t.dataset.benefits) return meSheet('全年启蒙计划','<div class="group"><div class="cell2">已开启 52 周启蒙计划、每日推荐、学习回顾和打印资料。</div></div>');
   if (t.dataset.meEdit) return openMeEdit(t.dataset.meEdit);
   if (t.dataset.meHist) return openHistory();
   if (t.dataset.lvpick !== undefined) {

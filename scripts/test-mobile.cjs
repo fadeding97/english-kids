@@ -604,6 +604,7 @@ test('跳过已下架分集，保留原始集号', async p => {
 
 test('兴趣保存后乐园优先打开绘本，搜索支持多个关键词', async p => {
   await p.tap('.tab[data-ch="me"]');
+  await p.tap('.me-list [data-profile]');
   await p.tap('[data-me-edit="likes"]');
   await p.tap('[data-opt="绘本"]');
   await p.tap('[data-opt="汽车"]');
@@ -662,16 +663,40 @@ test('小屏点读、连续听词与切页停止', async p => {
   assert.deepEqual(await done(p),[]);
 });
 
+test('成长足迹与个人中心入口', async p=>{
+  await p.tap('.tab[data-ch="me"]');
+  await p.waitForSelector('.me-stats');
+  assert.equal(await p.locator('[data-issue]').count(),0);
+  assert.equal(await p.locator('.shortcuts button').count(),3);
+  await p.tap('[data-account]');
+  await p.waitForSelector('form[action="/logout"]');
+  await p.tap('[data-dismiss]');
+  await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  await p.tap('.me-profile');
+  await p.tap('[data-me-edit="name"]');
+  await p.fill('#meName','小米');
+  await p.tap('[data-me-save]');
+  await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  assert.match(await p.innerText('.me-txt'),/小米/);
+  await p.evaluate(()=>{isOwner=true; render()});
+  await p.waitForSelector('[data-issue="new"]');
+  for(const width of [320,390,768]) {
+    await p.setViewportSize({width,height:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+});
+
 test('月龄滚轮保存后资料卡与宝宝信息同步', async p => {
   await p.tap('.tab[data-ch="me"]');
   for (const m of [2,3,4,5,6,7]) {
-    await p.tap('.me [data-age-pick]');
+    await p.tap('.me-list [data-profile]');
+    await p.tap('.sheet [data-age-pick]');
     await p.tap('#wM [data-i="'+m+'"]');
     await p.tap('[data-age-done]');
     await p.waitForFunction(m=>localStorage.getItem('kid-months')===String(12+m),m);
     await p.waitForSelector('.sheet-wrap',{state:'detached'});
     const expected = '1 岁 '+m+' 个月';
-    assert.ok((await p.innerText('.me [data-age-pick]')).includes(expected));
+    assert.equal(await p.evaluate(()=>months),12+m);
     assert.ok((await p.innerText('.me-txt')).includes(expected));
   }
   await p.reload();

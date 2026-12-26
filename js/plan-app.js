@@ -23,7 +23,7 @@ function planNotice() {
   if (!trialOver()) return `<button type="button" class="btn btn-gray" data-bind="1">免费体验 · 第 ${trialNumber()} / 7 天　填写授权码 ›</button>`;
   return `<section class="td-card"><b>7 天体验已结束</b>
     <p>视频和游戏一直免费。填写家庭授权码后，可使用全年计划、错词复习和完整成长报告。</p>
-    <button class="btn btn-accent" data-bind="1">去「我的」填写授权码</button>
+    <button class="btn btn-accent" data-bind="1">填写授权码</button>
     <button class="btn btn-gray" data-ch="res">去乐园自由练习</button></section>`;
 }
 
@@ -554,7 +554,7 @@ document.addEventListener('click', async e => {
   }
   if (t.dataset.share) return shareCard();
   if (t.dataset.stickers) return openStickers();
-  if (t.dataset.bind) return go({mode:'me'});
+  if (t.dataset.bind) return openBind();
   if (t.dataset.guide) return openGuide();
   if (t.dataset.lib) { view = { mode: 'lib', value: t.dataset.lib }; return render(); }
   if (t.dataset.elderExit) return exitElder();

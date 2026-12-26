@@ -18,8 +18,7 @@ function familyStore(account) {
 
   function show(text) {
     status = text;
-    const el = document.getElementById('sync-status');
-    if (el) el.textContent = status;
+    document.querySelectorAll('#sync-status,[data-sync-status]').forEach(el=>el.textContent=status);
   }
   function schedule() {
     if (conflict) return show('另一台设备有更新，点此处理');
@@ -95,15 +94,19 @@ function accountPanel() {
   if (!family) return '';
   return `<p class="group-h">我的账号</p><div class="group">
     <div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
-    <button class="cell2" type="button" data-sync><span>云端保存</span><b id="sync-status">${store.status()}</b></button>
-    ${family.full ? '<div class="cell2">已授权 · 全部服务可用</div>' :
-      `<div class="cell2">${trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
+    <button class="cell2" type="button" data-sync><span>云端保存</span><b data-sync-status>${store.status()}</b></button>
+    <div class="cell2">${family.full ? '已授权 · 全部服务可用' : trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
+  </div>`;
+}
+
+function openBind() {
+  if (!family || family.full) return;
+  meSheet('输入授权码',`<div class="group"><div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
       <form id="bind-code"  style="padding:16px">
         <label>家庭授权码<input name="code" required maxlength="160" autocomplete="off" placeholder="粘贴授权码或输入 5 组短码" style="width:100%;margin:10px 0;padding:12px;color:inherit;background:var(--fill-2);border-radius:12px"></label>
         <button class="btn btn-accent" style="width:100%;min-height:44px">绑定并使用全部服务</button>
         <small role="status">短码不分大小写，可省略横线。每个码只能绑定一个邮箱。</small>
-      </form>`}
-  </div>`;
+      </form></div>`);
 }
 
 if (family) {
