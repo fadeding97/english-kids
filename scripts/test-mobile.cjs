@@ -604,7 +604,7 @@ test('跳过已下架分集，保留原始集号', async p => {
 
 test('兴趣保存后乐园优先打开绘本，搜索支持多个关键词', async p => {
   await p.tap('.tab[data-ch="me"]');
-  await p.tap('.me-list [data-profile]');
+  await p.tap('.me-profile');
   await p.tap('[data-me-edit="likes"]');
   await p.tap('[data-opt="绘本"]');
   await p.tap('[data-opt="汽车"]');
@@ -663,6 +663,56 @@ test('小屏点读、连续听词与切页停止', async p => {
   assert.deepEqual(await done(p),[]);
 });
 
+test('个人中心入口独立，周报按真实完成数统计，观看偏好可保存', async p=>{
+  await p.evaluate(()=>pstore.set('checks',{[todayIso()]:[0,1],[dkey(addDays(midnight(),-6))]:[0],[dkey(addDays(midnight(),-7))]:[0,1,2]}));
+  await p.tap('.tab[data-ch="me"]');
+  await p.waitForSelector('.me-stats');
+  const done=async()=>{await p.tap('[data-dismiss]');await p.waitForSelector('.sheet-wrap',{state:'detached'});};
+  for(const attr of ['profile','stickers','open-settings','report','about','account'])
+    assert.equal(await p.locator('.me [data-'+attr+']').count(),1);
+  await p.tap('[data-report]');
+  assert.match(await p.innerText('.me-report'),/陪伴 2 天，完成 3 项任务/);
+  assert.equal(await p.locator('.me-bars i').count(),7);
+  await done();
+  await p.tap('[data-about]');
+  assert.match(await p.innerText('.sheet'),/添加到手机桌面/);
+  await done();
+  await p.tap('[data-open-settings]');
+  assert.equal(await p.locator('[data-clear-progress],[data-set-pin]').count(),0);
+  await p.tap('[data-limit="30"]');
+  await done();
+  assert.match(await p.innerText('#me-limit'),/30/);
+  for(const mode of ['elder','kid']) {
+    await p.tap('[data-mode-info="'+mode+'"]');
+    await p.tap('[data-enter-mode]');
+    await p.tap('[data-'+mode+'-exit]');
+    await p.waitForFunction(k=>!settings[k],mode);
+  }
+});
+
+test('家长密码保护与取消清空观看记录', async p=>{
+  await p.evaluate(async()=>{
+    settings.pin=await sha('1234');
+    progress['Mother Goose Club']={ep:0,t:10,at:Date.now()};
+  });
+  await p.tap('.tab[data-ch="me"]');
+  await p.tap('[data-account]');
+  await p.tap('[data-clear-pin]');
+  await p.tap('[data-k="cancel"]');
+  await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  assert.ok(await p.evaluate(()=>settings.pin));
+  await p.tap('[data-open-settings]');
+  await p.waitForSelector('.pin-pad');
+  await p.keyboard.type('1234');
+  await p.waitForSelector('[data-limit]');
+  await p.tap('[data-dismiss]');
+  await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  await p.tap('[data-me-hist]');
+  p.once('dialog',d=>d.dismiss());
+  await p.tap('[data-clear-hist]');
+  assert.ok(await p.evaluate(()=>progress['Mother Goose Club']));
+});
+
 test('成长足迹与个人中心入口', async p=>{
   await p.tap('.tab[data-ch="me"]');
   await p.waitForSelector('.me-stats');
@@ -689,7 +739,7 @@ test('成长足迹与个人中心入口', async p=>{
 test('月龄滚轮保存后资料卡与宝宝信息同步', async p => {
   await p.tap('.tab[data-ch="me"]');
   for (const m of [2,3,4,5,6,7]) {
-    await p.tap('.me-list [data-profile]');
+    await p.tap('.me-profile');
     await p.tap('.sheet [data-age-pick]');
     await p.tap('#wM [data-i="'+m+'"]');
     await p.tap('[data-age-done]');

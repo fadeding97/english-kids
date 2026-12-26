@@ -95,7 +95,6 @@ function accountPanel() {
   return `<p class="group-h">我的账号</p><div class="group">
     <div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
     <button class="cell2" type="button" data-sync><span>云端保存</span><b data-sync-status>${store.status()}</b></button>
-    <div class="cell2">${family.full ? '已授权 · 全部服务可用' : trialOver() ? '7 天计划体验已结束' : '计划体验 · 第 '+trialNumber()+' / 7 天'}</div>
   </div>`;
 }
 

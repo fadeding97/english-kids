@@ -558,10 +558,5 @@ document.addEventListener('click', async e => {
   if (t.dataset.guide) return openGuide();
   if (t.dataset.lib) { view = { mode: 'lib', value: t.dataset.lib }; return render(); }
   if (t.dataset.elderExit) return exitElder();
-  if (t.dataset.elderToggle) {
-    settings.elder = !settings.elder; saveJSON('settings', settings);
-    if (settings.elder) { toast('已进入老人模式'); navStack = []; return go({ mode: 'home' }); }
-    return render();
-  }
 
 });
