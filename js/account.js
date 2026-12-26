@@ -118,6 +118,7 @@ function accountPanel() {
 }
 
 function openBind() {
+  if (family?.paused) return toast('授权已停用，请联系管理员恢复，无需重新填码');
   if (!family || family.full) return;
   meSheet('输入授权码',`<div class="group"><div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
       <form id="bind-code"  style="padding:16px">
@@ -147,7 +148,7 @@ if (family) {
         }
         return location.reload();
       }
-      note.textContent=r.status===409?'授权码已绑定其他账号':r.status===401?'请重新登录':'授权码无效，请核对后重试';
+      note.textContent=r.status===409?'授权码已绑定其他账号':r.status===401?'请重新登录':'授权码无效或已停用，请联系管理员';
     } catch { note.textContent='网络异常，请重试'; }
     finally { button.disabled=false; }
   });

@@ -221,7 +221,11 @@ const payload = (id,preview) => new TextEncoder().encode((preview?'jiujiu-family
 async function issueShort(db,preview) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const code = Array.from(crypto.getRandomValues(new Uint8Array(25)),n=>alphabet[n%32]).join('');
-  await db.prepare('INSERT INTO family_codes(digest) VALUES(?)').bind(await hash(preview+':'+code)).run();
+  const digest = await hash(preview+':'+code);
+  await db.batch([
+    db.prepare('INSERT INTO family_codes(digest) VALUES(?)').bind(digest),
+    db.prepare('INSERT INTO code_info(digest,tail,created) VALUES(?,?,?)').bind(digest,code.slice(-5),Date.now())
+  ]);
   return code.match(/.{5}/g).join('-');
 }
 
@@ -395,7 +399,7 @@ async function verifyEmail(env,request,form) {
 const trialDay = () => Math.floor((Date.now()+8*3600000)/86400000);
 async function familySession(db,token) {
   if (!token) return null;
-  return db.prepare(`SELECT f.id,f.email,f.grant_id IS NOT NULL AS full,f.revision,t.started FROM families f LEFT JOIN plan_trials t ON t.family=f.id
+  return db.prepare(`SELECT f.id,f.email,(f.grant_id IS NOT NULL AND coalesce(c.paused,0)=0) AS full,c.paused,f.revision,t.started FROM families f LEFT JOIN code_info c ON c.digest=f.grant_id LEFT JOIN plan_trials t ON t.family=f.id
     JOIN sessions s ON f.id=s.family WHERE s.token=? AND s.expires>?`)
     .bind(await hash(token),Math.floor(Date.now()/1000)).first();
 }
@@ -454,6 +458,24 @@ export default { async fetch(request, env) {
     const form = new URLSearchParams(await request.text());
     if (accounts && url.pathname==='/security') return security(request,env,token,form);
     if (accounts && url.pathname==='/' && form.has('forget')) return saveEmails(new Response(null,{status:303,headers:{...headers,Location:"/?auth=login"}}),[]);
+    if (accounts && url.pathname==='/codes') {
+      if (!token || !await owner(token)) return new Response(null,{status:403,headers});
+      const db=env.DB;
+      if (form.has('id')) {
+        const paused=form.get('paused');
+        if (!['0','1'].includes(paused)) return new Response(null,{status:400,headers});
+        const row=await db.prepare(`INSERT INTO code_info(digest,paused)
+          SELECT digest,? FROM family_codes WHERE digest=?
+          ON CONFLICT(digest) DO UPDATE SET paused=excluded.paused RETURNING paused`)
+          .bind(Number(paused),form.get('id')).first();
+        return new Response(null,{status:row?204:404,headers});
+      }
+      const {results}=await db.prepare(`SELECT c.digest AS id,i.tail,i.created,coalesce(i.paused,0) AS paused,
+        substr(f.email,1,1)||'***'||substr(f.email,instr(f.email,'@')) AS account
+        FROM family_codes c LEFT JOIN code_info i USING(digest) LEFT JOIN families f ON f.grant_id=c.digest
+        ORDER BY i.created DESC,c.rowid DESC`).all();
+      return Response.json(results,{headers});
+    }
     if (url.pathname === '/issue') {
       if (!token || !await owner(token)) return new Response(null,{status:403,headers});
       const id = form.get('id');
@@ -478,11 +500,11 @@ export default { async fetch(request, env) {
         grant = await hash(await hash(normalized));
       if (!grant && ownerHost && /^[A-HJ-NP-Z2-9]{25}$/.test(normalized)) {
         const digest = await hash(preview+':'+normalized);
-        if (await env.DB.prepare('SELECT digest FROM family_codes WHERE digest=?').bind(digest).first()) grant = digest;
+        if (await env.DB.prepare('SELECT digest FROM family_codes LEFT JOIN code_info USING(digest) WHERE digest=? AND coalesce(paused,0)=0').bind(digest).first()) grant = digest;
       }
       if (!grant) return new Response(null,{status:400,headers});
-      const row = await env.DB.prepare('UPDATE OR IGNORE families SET grant_id=? WHERE id=? AND (grant_id IS NULL OR grant_id=?) RETURNING id')
-        .bind(grant,user.id,grant).first();
+      const row = await env.DB.prepare('UPDATE OR IGNORE families SET grant_id=? WHERE id=? AND (grant_id IS NULL OR grant_id=?) AND NOT EXISTS (SELECT 1 FROM code_info WHERE digest=? AND paused=1) RETURNING id')
+        .bind(grant,user.id,grant,grant).first();
       return new Response(null,{status:row?204:409,headers});
     }
     if (ownerHost && await validFamily(raw,preview)) return redirect(url.href,raw);

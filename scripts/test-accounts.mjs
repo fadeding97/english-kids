@@ -12,7 +12,7 @@ db.exec(readFileSync('scripts/accounts.sql','utf8'));
 const DB = {
   prepare(sql) {
     const stmt=db.prepare(sql);
-    return {bind(...args) { return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}; }};
+    return {all:()=>({results:stmt.all()}),bind(...args) { return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}; }};
   },
   batch(queries) {
     db.exec('BEGIN');
@@ -105,7 +105,8 @@ assert.match(await (await call('/',null,again.key)).text(),/"kid-months":"24"/);
 const generate=async()=> (await (await call('/issue',{id:''},'__Host-jiujiu='+ownerKey)).json()).code;
 const short=await generate();
 assert.match(short,/^([A-HJ-NP-Z2-9]{5}-){4}[A-HJ-NP-Z2-9]{5}$/);
-assert.notEqual(short,await generate());
+const spare=await generate();
+assert.notEqual(short,spare);
 assert.equal((await call('/issue',{id:''},b.key)).status,403);
 const compact=short.toLowerCase().replaceAll('-','');
 assert.equal((await call('/bind',{code:'Z'.repeat(25)},b.key,b.h)).status,400);
@@ -114,6 +115,25 @@ assert.equal((await call('/bind',{code:short},b.key,b.h)).status,204);
 const third=await register('third@example.invalid');
 assert.equal((await call('/bind',{code:short},third.key,third.h)).status,409);
 await access(b.key,'full',200,200);
+const codes=data=>call('/codes',data,'__Host-jiujiu='+ownerKey);
+assert.equal((await call('/codes',{},b.key)).status,403);
+const records=await (await codes({})).json();
+assert.equal(records.length,2);
+const bound=records.find(r=>r.account), free=records.find(r=>!r.account);
+assert.equal(bound.account,'b***@example.invalid');
+assert.equal(bound.tail,short.slice(-5));
+assert.equal((await codes({id:free.id,paused:1})).status,204);
+assert.equal((await call("/bind",{code:spare},third.key,third.h)).status,400);
+assert.equal((await codes({id:free.id,paused:0})).status,204);
+assert.equal((await call('/codes',{id:bound.id,paused:1},b.key)).status,403);
+assert.equal((await codes({id:'missing',paused:1})).status,404);
+assert.equal((await codes({id:bound.id,paused:1})).status,204);
+await access(b.key,'1',200,204);
+assert.equal((await call('/bind',{code:short},b.key,b.h)).status,400);
+assert.equal((await codes({id:bound.id,paused:0})).status,204);
+await access(b.key,'full',200,200);
+assert.equal((await call('/bind',{code:short},third.key,third.h)).status,409);
+console.log('PASS admin code list, masked email, suspend and restore');
 console.log('PASS short code format, admin-only issue, binding, normalization, reuse denial');
 const email='bad@example.invalid';
 await call('/',{email});
@@ -222,7 +242,25 @@ if(process.argv.includes('--mobile')) {
     return p;
   }
   try {
+    const admin=await browser.newPage({...devices['iPhone 14'],ignoreHTTPSErrors:true,locale:'zh-CN',reducedMotion:'reduce'});
+    await admin.context().addCookies([{name:'__Host-jiujiu',value:ownerKey,url:base+'/',secure:true}]);
+    await admin.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+    admin.on('dialog',d=>d.accept());
+    admin.on('pageerror',e=>console.error(e.message));
+    await admin.goto(base);
+    await admin.tap('.tab[data-ch="me"]');
+    await admin.tap('[data-codes]');
+    await admin.waitForSelector('[data-toggle]');
+    if(process.env.SHOT) await admin.screenshot({path:"../scratch/codes.png"});
+    await admin.fill('.code-list input',free.tail);
+    await admin.tap('[data-toggle]');
+    await admin.waitForSelector('[data-toggle]:has-text("恢复")');
+    await admin.tap('[data-filter="3"]');
+    await admin.tap('[data-toggle]');
+    await admin.waitForSelector('[data-toggle]',{state:'detached'});
+    await admin.close();
     const p=await login(true);
+    assert.equal(await p.locator('[data-codes]').count(),0);
     assert.match(await p.innerText('.me-txt'),/小米/);
     assert.deepEqual(await p.locator('.me-stats b').allTextContents(),['1','3','0']);
     await p.tap('.me-gold [data-bind]');

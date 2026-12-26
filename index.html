@@ -1034,6 +1034,12 @@ body:not(.has-mini) .main:has(.preferences) { padding-bottom:calc(28px + env(saf
 .me .me-list i .ico { color:#ac5e20; width:19px; height:19px }
 .me-list button:nth-child(2) i .ico { color:#386db6 }
 .me-list button:nth-child(3) i .ico { color:#237c67 }
+.code-list input { width:100%; padding:12px; border-radius:14px; font-size:16px; color:inherit; background:var(--bg); border:1px solid var(--sep) }
+.code-tabs { display:flex; gap:4px; margin:12px 0; flex-wrap:wrap }
+.code-tabs button { flex:auto; padding:11px 4px; font-size:13px; color:var(--label-2); border-radius:12px }
+.code-tabs [aria-pressed=true] { background:var(--accent); color:white }
+.code-list .group { max-height:42dvh; overflow:auto; overflow-wrap:anywhere }
+.code-list .btn { flex-shrink:0 }
 .pw-change { display:grid; gap:12px }
 .pw-change input[type=password] { display:block; width:100%; font:inherit; font-size:16px; color:inherit; background:var(--card); border:1px solid var(--sep); border-radius:14px; padding:12px; margin-top:6px }
 .session-time { display:block; margin-top:4px; font-size:12px; color:var(--label-2) }
@@ -1276,7 +1282,7 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=security1"></script>
+<script src="js/account.js?v=codes1"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
@@ -2194,6 +2200,54 @@ async function refreshRole() {
     if (view.mode === 'me') render();
   }
 }
+async function manageCodes() {
+  const sheet=openSheet(`<div class="settings code-list">
+    <div class="set-head"><h3>授权码管理</h3><button class="btn btn-gray">完成</button></div>
+    <input type="search" aria-label="搜索授权码" placeholder="搜索编号、尾号或脱敏邮箱">
+    <div class="code-tabs"></div><div class="group" aria-live="polite">正在加载…</div>
+    <small>仅显示系统生成的短码。停用保留原绑定，恢复后无需重新填写。</small></div>`);
+  const input=sheet.querySelector('input'), tabs=sheet.querySelector('.code-tabs'), list=sheet.querySelector('.group');
+  sheet.querySelector('button').onclick=()=>closeSheet(true);
+  const request=data=>fetch('/codes',{method:'POST',body:new URLSearchParams(data)});
+  const labels=['全部','未绑定','已绑定','已停用'];
+  let rows, filter=0;
+  function draw() {
+    const status=r=>r.paused?3:r.account?2:1;
+    tabs.innerHTML=labels.map((label,i)=>`<button aria-pressed="${filter===i}" data-filter="${i}">${label} ${i?rows.filter(r=>status(r)===i).length:rows.length}</button>`).join('');
+    const query=input.value.trim().toLowerCase();
+    list.innerHTML=rows.map((r,i)=>{
+      const title='#'+r.id.slice(0,8)+(r.tail?' · '+r.tail:'');
+      if ((filter && status(r)!==filter) || !(title+' '+(r.account||'')).toLowerCase().includes(query)) return '';
+      return `<div class="cell2"><div>${esc(title)}
+        <span class="session-time">${labels[status(r)]} ${esc(r.account||'')}</span>
+        <span class="session-time">${r.created?new Date(r.created).toLocaleString('zh-CN'):'早期生成'}</span></div>
+        <button class="btn btn-gray" data-toggle="${i}">${r.paused?'恢复':'停用'}</button></div>`;
+    }).join('') || '<p>没有符合条件的授权码</p>';
+  }
+  try {
+    const res=await request({});
+    if (!res.ok) throw Error();
+    rows=await res.json();
+    draw();
+  } catch { list.textContent='加载失败，请检查管理员登录状态后重试'; return; }
+  input.oninput=draw;
+  tabs.onclick=e=>{ if(e.target.dataset.filter){filter=Number(e.target.dataset.filter);draw();} };
+  list.onclick=async e=>{
+    const r=rows[e.target.dataset.toggle];
+    if (!r || list.inert) return;
+    const paused=Number(!r.paused);
+    if (!confirm(`确认${paused?'停用':'恢复'} #${r.id.slice(0,8)}？`+(paused && r.account?'该家庭将失去授权权益，学习记录保留。':''))) return;
+    list.inert=true;
+    try {
+      const res=await request({id:r.id,paused});
+      if (!res.ok) throw Error();
+      r.paused=paused;
+      draw();
+      toast(paused?'已停用':'已恢复');
+    } catch { toast('操作未确认，请重新打开列表核对'); }
+    finally { list.inert=false; }
+  };
+}
 async function showFamilyCode(button) {
   const id = button.dataset.issue === 'old' ? $('familyNumber').value : '';
   button.disabled = true;
@@ -2233,7 +2287,7 @@ function meView() {
   const total = days.reduce((n,day)=>n+day.length,0);
   const count = Object.keys(stickers()).length;
   const status = isOwner ? '管理员 · 全部服务可用' : fullAccess ? '已授权 · 全部服务可用'
-    : trialOver() ? '体验已结束 · 可继续看视频' : '免费体验还剩 '+(8-trialNumber())+' 天';
+    : family?.paused ? '授权已停用 · 请联系管理员' : trialOver() ? '体验已结束 · 可继续看视频' : '免费体验还剩 '+(8-trialNumber())+' 天';
   return `<div class="me">
     <div class="me-sky">
       <svg class="me-scene" preserveAspectRatio="none" viewBox="0 0 390 172" aria-hidden=true>
@@ -2256,7 +2310,7 @@ function meView() {
     <section class="me-gold me-line">
       <svg width="42" viewBox="0 0 48 48"><path d="M11 27 6 46l12-5 6 6 5-18M22 28l7 19 5-6 10 3-9-19" fill="#ff8161"/><circle cx="24" cy="20" r="19" fill="#f5ac22"/><circle cx="24" cy="19" r="15" fill="#ffd455" stroke="#ffeeb4" stroke-width="2"/><path d="m24 7 4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1" fill="#fff"/></svg>
       <div><b>全年启蒙计划</b><small>${status}</small></div>
-      ${fullAccess ? '<button data-benefits="1">查看权益</button>' : '<button data-bind="1">输入授权码</button>'}
+      ${fullAccess ? '<button data-benefits="1">查看权益</button>' : family?.paused ? '' : '<button data-bind="1">输入授权码</button>'}
     </section>
     <section class="shortcuts">
 <button data-stickers="1"><svg viewBox="0 0 50 50"><rect x="6" y="6" rx="10" width="38" height="39" fill="#f39637" transform="rotate(-10 25 25)"/><rect x="8" y="4" width="37" height="40" rx="9" fill="#ffd05d" transform="rotate(6 25 25)"/><path d="m26 10 5 9 10 2-8 7 2 10-9-5-10 5 2-10-8-7 11-2" fill="#fff"/><path d="M22 25v1m8-1v1" stroke="#994f29" stroke-width="3" stroke-linecap="round"/></svg>贴纸册</button>
@@ -2265,6 +2319,7 @@ function meView() {
     ${isOwner ? `<section class="settings"><h2>管理员工具</h2>
     <div class="group">
       <button type="button" class="cell2" data-issue="new"><span>生成授权码</span><b>＋</b></button>
+      <button class="cell2" data-codes="1">授权码管理 ${ic("i-right")}</button>
       <details><summary class="cell2">查看原有家庭码 ›</summary>
         <div class="cell2"><select id="familyNumber" aria-label="家庭码编号">${Array.from({length:20},(_,i)=>`<option>P${String(i+1).padStart(2,'0')}</option>`).join('')}</select>
         <button type="button" class="btn btn-gray" data-issue="old">查看</button></div></details>
@@ -2741,6 +2796,7 @@ document.addEventListener('click', e => {
   if (family && t.dataset.devices) return showDevices();
   if (t.dataset.resetLogin) return leaveAccount('reset');
   if (t.dataset.openSettings) return openSettings(t.dataset.openSettings);
+  if (t.dataset.codes && isOwner) return manageCodes();
   if (t.dataset.issue) return showFamilyCode(t);
   if (t.dataset.about) return openAbout();
   if (t.dataset.report) return openReport();
