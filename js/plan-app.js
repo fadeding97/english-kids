@@ -510,7 +510,8 @@ function libView() {
 function elderView() {
   const T = todayTasks(), done = doneToday(T);
   const next = [0, 1, 2].find(i => !done.includes(i));
-  const min = Math.round(((useHist()[todayIso()]) || 0) / 60), lim = settings.limit || 0;
+  rollDay();
+  const lim = settings.limit;
   return `<div class="el">
     <div class="el-h"><h1>宝宝的英语时间</h1><button type="button" data-elder-exit="1">${ic('i-lock')}家长</button></div>
     ${T.locked ? '<button class="el-go" data-elder-exit="1">体验已结束，点此返回家长模式</button>' : `<button class="el-go"  type="button" data-task="${next == null ? 0 : next}">
@@ -520,8 +521,8 @@ function elderView() {
       <button type="button" data-task="1">${ic('i-book')}<b>${T.tasks[1].label}</b></button>
     </div>
     `}
-    <div class="el-prog"><div><b>今天已听 ${min} 分钟</b>${lim ? `<span>共 ${lim} 分钟</span>` : ''}</div>
-      <i><em style="width:${lim ? Math.min(100, min / lim * 100) : Math.min(100, done.length / 3 * 100)}%"></em></i></div>
+    <div class="el-prog"><div><b>已看 ${fmtMin(watchedToday())}</b>${lim ? `<span>${quotaText()}</span>` : ''}</div>
+      <i><em style="width:${lim ? Math.min(100, use.sec / limitSec() * 100) : Math.min(100, done.length / 3 * 100)}%"></em></i></div>
     <p class="el-note">内容是爸爸妈妈提前设好的${lim ? '，到时间会自动停' : ''}</p>
   </div>`;
 }

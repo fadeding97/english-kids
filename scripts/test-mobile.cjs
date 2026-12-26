@@ -381,6 +381,8 @@ test('52 周课程结束，打卡、时长、贴纸按真实周滚动', async p 
 
 test('耳机和循环开关在浅色、深色下均能看清', async p => {
   await enter(p);
+  assert.equal(await p.getAttribute("#listenBtn","aria-pressed"),"false");
+  await p.tap("#listenBtn");
   await p.tap('#loopBtn');
   for (const theme of ['light','dark']) {
     await p.evaluate(mode => document.documentElement.dataset.theme=mode, theme);
@@ -695,6 +697,47 @@ test('个人中心入口独立，周报按真实完成数统计，观看偏好�
   }
 });
 
+test('开启儿童模式时设密码，取消退出仍受保护',async p=>{
+  await p.tap('.tab[data-ch="me"]');
+  await p.tap('[data-preferences]');
+  await p.tap('[data-mode-info="kid"]');
+  await p.check('[data-mode-pin]');
+  await p.tap('[data-enter-mode]');
+  const pin=async title=>{
+    await p.waitForSelector('.sheet-wrap:not(.closing) .pin h3:has-text("'+title+'")');
+    await p.keyboard.type('2468');
+  };
+  await pin('设置家长密码');
+  await pin('再输入一次');
+  await p.tap('[data-kid-exit]');
+  await p.tap('.sheet-wrap:not(.closing) [data-k="cancel"]');
+  assert.ok(await p.evaluate(()=>settings.kid));
+  await p.tap('[data-kid-exit]');
+  await pin('输入家长密码');
+  await p.waitForFunction(()=>!settings.kid);
+});
+
+test('模式共享当日加时，重计保留累计记录，次日清零',async p=>{
+  await p.evaluate(()=>{use.sec=600; settings.limit=15;});
+  await p.tap('.tab[data-ch="me"]');
+  await p.tap('[data-preferences]');
+  await p.tap('[data-open-settings="time"]');
+  assert.match(await p.innerText('[data-quota-left]'),/5 分钟/);
+  await p.tap('[data-add-time]');
+  assert.match(await p.innerText('[data-quota-left]'),/20 分钟/);
+  assert.match(await p.evaluate(()=>elderView()),/还剩 20 分钟/);
+  assert.match(await p.evaluate(()=>kidHomeView()),/还剩 20 分钟/);
+  p.once('dialog',d=>d.dismiss());
+  await p.tap('[data-reset-today]');
+  assert.equal(await p.evaluate(()=>remaining()),1200);
+  p.once('dialog',d=>d.accept());
+  await p.tap('[data-reset-today]');
+  assert.deepEqual(await p.evaluate(()=>[remaining(),watchedToday()]),[900,600]);
+  await p.evaluate(()=>{use.sec+=10;});
+  assert.equal(await p.evaluate(()=>watchedToday()),610);
+  assert.deepEqual(await p.evaluate(()=>{use.day='yesterday'; rollDay(); return [remaining(),watchedToday()];}),[900,0]);
+});
+
 test('家长密码保护与取消清空观看记录', async p=>{
   await p.evaluate(async()=>{
     settings.pin=await sha('1234');
@@ -770,6 +813,7 @@ async function suite(name, engine) {
   const browser = await engine.launch({ executablePath: process.env[name.toUpperCase() + '_PATH'] });
   try {
     for (const {name: label, run, url} of cases) {
+      if (process.env.TEST_FILTER && !new RegExp(process.env.TEST_FILTER).test(label)) continue;
       const p = await browser.newPage({...devices['iPhone 14'], locale:'zh-CN', timezoneId:'Asia/Shanghai', reducedMotion:'reduce'});
       const errors = [], frame = {respond: false};
       p.setDefaultTimeout(18000);

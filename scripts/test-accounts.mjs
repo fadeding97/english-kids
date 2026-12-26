@@ -289,7 +289,15 @@ if(process.argv.includes('--mobile')) {
     await p.waitForSelector('.td-task');
     assert.equal(await p.evaluate(()=>planPos().ws.length),52);
     assert.equal(await p.evaluate(()=>planPos().weekN),2);
+    await p.evaluate(async()=>{
+      settings.kid=true;
+      saveJSON('settings',settings);
+      await store.flush();
+    });
+    await p.reload();
+    await p.waitForSelector('[data-kid-exit]');
     const q=await login();
+    assert.equal(await q.evaluate(()=>settings.kid || settings.elder),false);
     assert.match(await q.innerText('.me'),/全部服务可用/);
     assert.deepEqual(await q.evaluate(()=>[months,profile.name,settings.limit,settings.pin,checks()['2025-02-01']]),[26,'小米',15,'',[0,1,2]]);
     await q.tap('[data-preferences]');

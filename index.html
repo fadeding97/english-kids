@@ -861,7 +861,7 @@ body.elder .main { background: #FFF8EE; }
 .el-two button { height: 130px; border-radius: 22px; background: #fff; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--label); }
 .el-two .ico { width: 40px; height: 40px; color: #C2410C; } .el-two button + button .ico { color: #2952B3; } .el-two b { font-size: 22px; }
 .el-prog { display: grid; gap: 10px; padding: 18px; border-radius: 22px; background: #fff; }
-.el-prog > div { display: flex; justify-content: space-between; align-items: baseline; } .el-prog b { font-size: 20px; } .el-prog span { font-size: 16px; color: var(--label-2); }
+.el-prog > div { display: flex; flex-wrap:wrap; gap:6px; justify-content: space-between; align-items: baseline; } .el-prog b { font-size: 20px; } .el-prog span { font-size: 16px; color: var(--label-2); }
 .el-prog i { height: 12px; border-radius: 6px; background: #F0E6D6; overflow: hidden; display: block; } .el-prog em { display: block; height: 100%; background: #34C759; }
 .el-note { font-size: 16px; color: #6E5A2E; text-align: center; }
 @media (prefers-color-scheme: dark) { body.elder .main { background: var(--bg); } .el-two button, .el-prog, .el-h button { background: var(--card); } }
@@ -1282,14 +1282,14 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=codes1"></script>
+<script src="js/account.js?v=modes1"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
 <script src="data/annual.js"></script>
-<script src="js/plan-app.js?v=profile4"></script>
+<script src="js/plan-app.js?v=modes1"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
 <script>
@@ -1603,7 +1603,7 @@ if (window.MEDIA && !store.get('catalog-links-1')) {
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function usage() {
   const u = loadJSON('usage', { day: todayKey(), sec: 0, bonus: 0 });
-  if (u.day !== todayKey()) { u.day = todayKey(); u.sec = 0; u.bonus = 0; }
+  if (u.day !== todayKey()) { u.day = todayKey(); u.sec = 0; u.bonus = 0; u.beforeReset = 0; }
   return u;
 }
 let use = usage();
@@ -1611,6 +1611,12 @@ let use = usage();
 function rollDay() { if (use.day !== todayKey()) { use = { day: todayKey(), sec: 0, bonus: 0 }; saveJSON('usage', use); } return use; }
 const limitSec = () => settings.limit ? settings.limit * 60 + use.bonus : Infinity;
 const remaining = () => limitSec() - use.sec;
+const watchedToday = () => (use.beforeReset || 0) + use.sec;
+function quotaText() {
+  if (!settings.limit) return '不限时';
+  const sec=remaining();
+  return sec<=0 ? '今日时间已用完' : sec<60 ? '还剩 '+sec+' 秒' : '还剩 '+fmtMin(sec);
+}
 
 const player = { item: null, idx: 0, t: 0, dur: 0, tick: 0, countdown: 0, locked: false, confirmed: false, continuing: false, startMode: 'sound', waiting: 0 };
 // 跳过下架分集，保留原始分集序号，避免旧进度错位。
@@ -1645,7 +1651,7 @@ function saveProgress() {
   progress[it.n] = { ep: player.idx, t: Math.floor(player.t), at: Date.now() };
   saveJSON('progress', progress);
   saveJSON('usage', use);
-  if (use.day === todayKey()) logUse(use.sec);
+  if (use.day === todayKey()) logUse(watchedToday());
 }
 function stopPlayer() {
   saveProgress();
@@ -1826,16 +1832,17 @@ function toggleFs() {
 /* 儿童模式：只显示宝宝这个阶段能直接播放的内容，大封面，点了就播；
    不显示搜索、设置和任何跳出本站的链接，退出要输家长密码。 */
 function kidHomeView() {
+  rollDay();
   const ks = stageFor(months);
-  const list = ITEMS.filter(i => i.s.includes(ks) && media(i));
+  const list = ITEMS.filter(i => i.s.includes(ks) && media(i) && (months>=18 || i.t!=='video'));
   const songs = list.filter(i => i.t !== 'video');
-  const videos = months >= 18 ? list.filter(i => i.t === 'video') : [];
+  const videos = list.filter(i => i.t === 'video');
   const recent = Object.entries(progress)
     .map(([n, p]) => ({ it: ITEMS.find(i => i.n === n), p }))
     .filter(x => x.it && list.includes(x.it))
     .sort((a, b) => b.p.at - a.p.at).slice(0, 6).map(x => x.it);
   const grid = items => `<div class="kid-grid">${items.map(it => `<button class="tile" type="button" data-id="${it.id}">${art(it, play, 480)}<span class="t-name">${esc(it.cn)}</span></button>`).join('')}</div>`;
-  let html = `<header class="kid-h"><div><h1>宝宝的英语时间</h1><p>${months} 个月 · 点图片就能播放</p></div>
+  let html = `<header class="kid-h"><div><h1>宝宝的英语时间</h1><p>${months} 个月 · ${settings.limit?quotaText():"点图片就能播放"}</p></div>
     <button class="kid-exit" type="button" data-kid-exit="1">${ic('i-lock')}家长</button></header>`;
   if (recent.length) html += `<section class="sec"><h2 class="sec-h">接着看</h2>${grid(recent)}</section>`;
   if (songs.length) html += `<section class="sec"><h2 class="sec-h">儿歌</h2>${grid(songs)}</section>`;
@@ -1967,7 +1974,7 @@ function updateQuota() {
   if (!settings.limit) { q.hidden = true; return; }
   const r = remaining();
   q.hidden = false;
-  q.textContent = `今日还能看 ${fmtMin(r)}`;
+  q.textContent = quotaText();
   q.classList.toggle('low', r <= 300);
 }
 
@@ -2008,7 +2015,7 @@ function cancelCountdown() {
   if (el && player.item != null) { player.upShown = false; player.endShown = true; showEnd(true); }
 }
 
-/* 到达每日上限：移除播放器，显示“今天的动画时间到啦” */
+/* 到达每日上限：移除播放器，显示“今天的观看时间到啦” */
 function lockPlayer() {
   const box = $('player'); if (!box) return;
   player.locked = true;
@@ -2017,9 +2024,9 @@ function lockPlayer() {
   saveProgress();
   box.innerHTML = `<div class="lock">
     <svg class="ico lock-ico" aria-hidden="true"><use href="#i-moon"/></svg>
-    <h3>今天的动画时间到啦</h3>
-    <p>明天再接着看吧。现在可以去听听儿歌、一起读本绘本。</p>
-    <button class="btn btn-glass" type="button" data-unlock="1">家长：再看 15 分钟</button>
+    <h3>今天的观看时间到啦</h3>
+    <p>明天再接着看吧。现在可以一起读本绘本。</p>
+    ${settings.kid && !settings.pin ? '<p>如需加时，请家长返回观看管理。</p>' : '<button class="btn btn-glass" type="button" data-unlock="1">家长：再看 15 分钟</button>'}
   </div><button class="fs-close" type="button" data-fs="1">${ic('i-shrink')}退出全屏</button>`;
   updateElapsed(); updateQuota(); if (!$('mini').hidden) syncMini();
 }
@@ -2136,10 +2143,12 @@ function renderSettings(kind) {
   const sheet = kind==='time' ? meSheet('每日观看时长', `
     <div class="group">
       <div class="seg-row" role="radiogroup" aria-label="每天观看时长">${opts.map(o => `<button type="button" role="radio" data-limit="${o}" aria-checked="${settings.limit === o}">${o ? o + ' 分' : '不限'}</button>`).join('')}</div>
-      <div class="cell2"><span>今天已看</span><b>${fmtMin(use.sec)}${use.bonus ? `（已加时 ${fmtMin(use.bonus)}）` : ''}</b></div>
+      <div class="cell2"><span>今天累计观看</span><b>${fmtMin(watchedToday())}</b></div>
+      <div class="cell2"><span>可用时间</span><b data-quota-left>${quotaText()}</b></div>
+      <button class="cell2 link" type="button" data-add-time ${settings.limit?'':'hidden'}>今天加 15 分钟</button>
       <button class="cell2 link" type="button" data-reset-today="1">今天重新计时</button>
     </div>
-    <details class="group-f"><summary>观看时间怎么算？</summary>确认播放后开始计时，连播按片长和前台时间估算。播放器无法回传暂停状态，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒。</details>
+    <details class="group-f"><summary>观看时间怎么算？</summary>加时只在今天有效，重新计时不会删除观看记录。确认播放后开始计时，连播按片长和前台时间估算。播放器无法回传暂停状态，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒。</details>
     `) : meSheet('播放偏好', `
     <div class="group">
       <label class="cell2"><span>自动播放下一集</span><input type="checkbox" class="switch" data-set="autoNext" ${settings.autoNext ? 'checked' : ''}></label>
@@ -2159,9 +2168,19 @@ function renderSettings(kind) {
       settings.limit = Number(b.dataset.limit); saveJSON('settings', settings);
       sheet.querySelectorAll('[data-limit]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
       updateQuota();
+      sheet.querySelector('[data-add-time]').hidden=!settings.limit;
+      sheet.querySelector('[data-quota-left]').textContent=quotaText();
       if ($('me-limit')) $('me-limit').textContent = limitText();
-    } else if (b.dataset.resetToday) {
-      rollDay(); use.sec = 0; use.bonus = 0; saveJSON('usage', use); toast('今天已重新计时'); renderSettings(kind);
+    } else if (b.hasAttribute('data-add-time') || b.dataset.resetToday) {
+      rollDay();
+      if (b.dataset.resetToday) {
+        if (!confirm('重新计算今天的可用时间？加时将清零，累计观看记录会保留。')) return;
+        use.beforeReset=watchedToday(); use.sec=0; use.bonus=0;
+      } else use.bonus+=900;
+      saveJSON('usage',use);
+      sheet.querySelector('[data-quota-left]').textContent=quotaText();
+      updateQuota();
+      toast(b.dataset.resetToday?'已重新计时':'今天已加 15 分钟');
     }
   });
 }
@@ -2378,10 +2397,12 @@ function openModeInfo(mode) {
   const kid = mode === 'kid', title = kid ? '儿童模式' : '老人模式';
   const sheet = meSheet(title,`<div class="group">
     <p class="cell2">${kid ? '用大图展示适龄内容，点一下就能播放。隐藏搜索、设置和外部链接。' : '放大文字和按钮，方便长辈带宝宝完成今天的任务。'}</p>
-    <p class="group-f">点击「家长」${settings.pin?'并输入家长密码':''}即可退出。${settings.pin?'':'可在「家长控制」设置家长密码。'}</p></div>
+    <p class="group-f">模式只在当前浏览器生效。点击「家长」${settings.pin?'并输入家长密码':''}即可退出。${settings.pin?'':'未设置家长密码，任何人都能退出。'}</p></div>
+    ${settings.pin?'':'<label class="cell2"><span>开启时设置家长密码</span><input type="checkbox" class="switch" data-mode-pin></label>'}
     <button class="btn btn-accent" data-enter-mode>开启${title}</button>`);
   sheet.querySelector('[data-enter-mode]').onclick = async () => {
-    if (!await askPin('输入家长密码','开启'+title)) return;
+    const protect=sheet.querySelector('[data-mode-pin]')?.checked;
+    if (!(await (protect ? setPin() : askPin('输入家长密码','开启'+title)))) return;
     closeSheet(true);
     settings.kid = kid; settings.elder = !kid; saveJSON('settings', settings);
     navStack = []; go({mode:'home'});
@@ -2417,7 +2438,7 @@ function openPrivacy() {
   meSheet('个人信息与权限',`${accountPanel()}
     <div class="group">
       <details open><summary class="cell2">宝宝资料和学习记录</summary><p class="group-f">月龄、英语环境和兴趣用于推荐。昵称、观看进度与打卡记录${family?'会随当前账号同步，便于换设备继续学习。':'保存在这台设备的浏览器中。'}</p></details>
-      <details><summary class="cell2">本机权限</summary><p class="group-f">家长密码只保存在当前浏览器。相机、麦克风和定位均非日常学习所需。网站权限可在浏览器的网站设置中管理。</p></details>
+      <details><summary class="cell2">本机权限</summary><p class="group-f">家长密码和使用模式只保存在当前浏览器。相机、麦克风和定位均非日常学习所需。网站权限可在浏览器的网站设置中管理。</p></details>
     </div>`);
 }
 function openControls() {

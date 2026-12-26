@@ -54,13 +54,22 @@ function familyStore(account) {
     if (k==='settings') {
       const settings = JSON.parse(v);
       local.set(key+'-pin',settings.pin || '');
+      local.set(key+'-mode',settings.kid?'kid':settings.elder?'elder':'parent');
       delete settings.pin;
+      delete settings.kid;
+      delete settings.elder;
       v = JSON.stringify(settings);
     }
     if (data[k]!==v) { data[k]=v; schedule(); }
   }
   function get(k) {
-    if (k==='settings') return JSON.stringify({...JSON.parse(data[k]||'{}'),pin:local.get(key+'-pin')||''});
+    if (k==='settings') {
+      const prefs=JSON.parse(data[k]||'{}'), pin=local.get(key+'-pin')||'';
+      // 升级时保留设过本机密码的受限模式，其他设备默认家长模式。
+      const mode=local.get(key+'-mode') || (pin && prefs.kid?'kid':pin && prefs.elder?'elder':'parent');
+      local.set(key+'-mode',mode);
+      return JSON.stringify({...prefs,pin,kid:mode==='kid',elder:mode==='elder'});
+    }
     return data[k] ?? null;
   }
   // 旧版数据无账号归属，只在空账号首次使用时由家长确认。
