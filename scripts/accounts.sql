@@ -18,3 +18,12 @@ CREATE TABLE IF NOT EXISTS family_passwords (
   salt TEXT NOT NULL, verifier TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS family_codes (digest TEXT PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS sessions_family ON sessions(family);
+CREATE TABLE IF NOT EXISTS login_events (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  family TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  session TEXT UNIQUE REFERENCES sessions(token) ON DELETE SET NULL,
+  device TEXT, started INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS logins_family ON login_events(family,started);
+CREATE INDEX IF NOT EXISTS logins_time ON login_events(started);
