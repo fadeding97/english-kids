@@ -668,21 +668,26 @@ test('个人中心入口独立，周报按真实完成数统计，观看偏好�
   await p.tap('.tab[data-ch="me"]');
   await p.waitForSelector('.me-stats');
   const done=async()=>{await p.tap('[data-dismiss]');await p.waitForSelector('.sheet-wrap',{state:'detached'});};
-  for(const attr of ['profile','stickers','open-settings','report','about','account'])
+  for(const attr of ['profile','stickers','preferences','report'])
     assert.equal(await p.locator('.me [data-'+attr+']').count(),1);
   await p.tap('[data-report]');
   assert.match(await p.innerText('.me-report'),/陪伴 2 天，完成 3 项任务/);
   assert.equal(await p.locator('.me-bars i').count(),7);
   await done();
-  await p.tap('[data-about]');
+  await p.tap('[data-preferences]');
+  await p.tap('[data-help]');
   assert.match(await p.innerText('.sheet'),/添加到手机桌面/);
   await done();
-  await p.tap('[data-open-settings]');
+  await p.tap('[data-open-settings="time"]');
   assert.equal(await p.locator('[data-clear-progress],[data-set-pin]').count(),0);
   await p.tap('[data-limit="30"]');
   await done();
   assert.match(await p.innerText('#me-limit'),/30/);
+  await p.tap('[data-open-settings="play"]');
+  await p.waitForSelector('[data-set="autoNext"]');
+  await done();
   for(const mode of ['elder','kid']) {
+    if(mode==='kid') await p.tap('[data-preferences]');
     await p.tap('[data-mode-info="'+mode+'"]');
     await p.tap('[data-enter-mode]');
     await p.tap('[data-'+mode+'-exit]');
@@ -696,17 +701,18 @@ test('家长密码保护与取消清空观看记录', async p=>{
     progress['Mother Goose Club']={ep:0,t:10,at:Date.now()};
   });
   await p.tap('.tab[data-ch="me"]');
-  await p.tap('[data-account]');
-  await p.tap('[data-clear-pin]');
+  await p.tap('[data-preferences]');
+  await p.tap('[data-controls]');
   await p.tap('[data-k="cancel"]');
   await p.waitForSelector('.sheet-wrap',{state:'detached'});
   assert.ok(await p.evaluate(()=>settings.pin));
-  await p.tap('[data-open-settings]');
+  await p.tap('[data-open-settings="time"]');
   await p.waitForSelector('.pin-pad');
   await p.keyboard.type('1234');
   await p.waitForSelector('[data-limit]');
   await p.tap('[data-dismiss]');
   await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  await p.tap('[data-me-return]');
   await p.tap('[data-me-hist]');
   p.once('dialog',d=>d.dismiss());
   await p.tap('[data-clear-hist]');
@@ -718,10 +724,16 @@ test('成长足迹与个人中心入口', async p=>{
   await p.waitForSelector('.me-stats');
   assert.equal(await p.locator('[data-issue]').count(),0);
   assert.equal(await p.locator('.shortcuts button').count(),3);
-  await p.tap('[data-account]');
-  await p.waitForSelector('form[action="/logout"]');
+  await p.tap('[data-preferences]');
+  for(const width of [320,390,768]) {
+    await p.setViewportSize({width,height:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await p.tap('[data-leave="logout"]');
+  await p.waitForSelector('form[action="/logout?next=logout"]');
   await p.tap('[data-dismiss]');
   await p.waitForSelector('.sheet-wrap',{state:'detached'});
+  await p.tap('[data-me-return]');
   await p.tap('.me-profile');
   await p.tap('[data-me-edit="name"]');
   await p.fill('#meName','小米');

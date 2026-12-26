@@ -221,7 +221,29 @@ if(process.argv.includes('--mobile')) {
     const q=await login();
     assert.match(await q.innerText('.me'),/全部服务可用/);
     assert.deepEqual(await q.evaluate(()=>[months,profile.name,settings.limit,settings.pin,checks()['2025-02-01']]),[26,'小米',15,'',[0,1,2]]);
-    console.log(engine.name(),'PASS migration, bind, second device, local PIN');
+    await q.tap('[data-preferences]');
+    await q.tap('[data-privacy]');
+    await q.waitForSelector('[data-sync]');
+    await q.tap('[data-dismiss]');
+    await q.waitForSelector('.sheet-wrap',{state:'detached'});
+    await q.tap('[data-leave="logout"]');
+    await q.tap('[data-dismiss]');
+    await q.waitForSelector('.sheet-wrap',{state:'detached'});
+    await q.route('**/sync',r=>r.abort());
+    await q.evaluate(()=>store.set('profile',JSON.stringify({...profile,name:'小米测试'})));
+    await q.tap('[data-leave="switch"]');
+    await q.tap('form[action="/logout?next=switch"] button');
+    await q.waitForSelector('.sheet [role="status"]:not(:empty)');
+    assert.match(await q.innerText('.sheet [role="status"]'),/尚未完成同步/);
+    await q.unroute('**/sync');
+    await q.tap('form[action="/logout?next=switch"] button');
+    await q.waitForURL('**/?auth=login');
+    await q.fill('[name=email]','b@example.invalid');
+    await q.fill('[name=pass]',pass);
+    await q.tap('section button');
+    await q.waitForSelector('.tab[data-ch="me"]');
+    assert.ok(!['小米','小米测试'].includes(await q.evaluate(()=>profile.name)));
+    console.log(engine.name(),'PASS switching, migration, bind, second device, local PIN');
   } finally {await browser.close();}
  }
  } finally { server.close(); }

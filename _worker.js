@@ -382,7 +382,8 @@ export default { async fetch(request, env) {
     if (request.headers.get('Origin') !== url.origin) return new Response(null,{status:403,headers});
     if (url.pathname === '/logout') {
       if (accounts && token) await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(await hash(token)).run();
-      return redirect('/','');
+      const next = accounts && url.searchParams.get('next');
+      return redirect(next==='switch' ? '/?auth=login' : next==='reset' ? '/?auth=reset' : '/','');
     }
     if (accounts && url.pathname === '/sync') return saveFamily(request,env.DB,await familySession(env.DB,token));
     if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||

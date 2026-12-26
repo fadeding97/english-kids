@@ -6,6 +6,9 @@ const local = {
 };
 const store = family ? familyStore(family) : local;
 
+function syncLabel(text) {
+  return text.includes('点此') ? '同步待处理' : text.split('，')[0];
+}
 function familyStore(account) {
   const key = 'family-'+account.id;
   let {revision,data} = account;
@@ -18,7 +21,7 @@ function familyStore(account) {
 
   function show(text) {
     status = text;
-    document.querySelectorAll('#sync-status,[data-sync-status]').forEach(el=>el.textContent=status);
+    document.querySelectorAll('#sync-status,[data-sync-status]').forEach(el=>el.textContent=el.id ? syncLabel(status) : status);
   }
   function schedule() {
     if (conflict) return show('另一台设备有更新，点此处理');
@@ -72,11 +75,6 @@ function familyStore(account) {
   if (pending) schedule();
   window.addEventListener('online',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
-  document.addEventListener('submit',async e=>{
-    if (!e.target.matches('form[action="/logout"]') || !pending) return;
-    e.preventDefault();
-    if (await flush() || confirm('还有未同步的记录。确定退出吗？')) e.target.submit();
-  });
   async function sync() {
     if (!conflict) {
       if (await flush()) location.reload();
@@ -90,10 +88,31 @@ function familyStore(account) {
   return {get,set,flush,sync,status:()=>status};
 }
 
+function leaveAccount(action) {
+  const switching = action==='switch', reset = action==='reset';
+  const title = switching ? '切换账号' : reset ? '重设登录密码' : '退出账号';
+  const note = switching ? '将退出当前账号，请用另一个账号重新登录。' : reset ? '将退出当前账号，请用原邮箱接收验证码并设置新密码。' : '确定退出当前账号吗？此操作不会删除学习记录。';
+  const sheet = meSheet(title, `<p class="cell2">${note}</p>
+    <form action="/logout?next=${action}" method="post">
+      <button class="btn btn-accent" style="width:100%">确认${title}</button>
+      <p class="group-f" role="status"></p>
+    </form>`);
+  sheet.querySelector('[data-dismiss]').textContent='取消';
+  sheet.querySelector('form').onsubmit = async e=>{
+    e.preventDefault();
+    const form=e.currentTarget, button=form.querySelector('button');
+    button.disabled=true;
+    if (family && !await store.flush()) {
+      form.querySelector('p').textContent='尚未完成同步，请在「个人信息与权限」检查云端记录后重试。';
+      button.disabled=false;
+      return;
+    }
+    if (form.isConnected && !form.closest('.closing')) form.submit();
+  };
+}
 function accountPanel() {
   if (!family) return '';
-  return `<p class="group-h">我的账号</p><div class="group">
-    <div class="cell2" style="overflow-wrap:anywhere">${esc(family.email)}</div>
+  return `<p class="group-h">数据同步</p><div class="group">
     <button class="cell2" type="button" data-sync><span>云端保存</span><b data-sync-status>${store.status()}</b></button>
   </div>`;
 }

@@ -972,7 +972,7 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .me-line { justify-content:space-between }
 .me-line h1 { font-size:26px }
 .me h2 { font-size:17px }
-.me-gear { display:grid; place-items:center; width:40px; height:40px; background:#ffffffad; border-radius:50% }
+.me-gear { display:flex; align-items:center; gap:5px; padding:0 13px; height:40px; font-size:14px; font-weight:600; background:#ffffffad; border-radius:22px }
 .me-profile { margin-top:16px; max-width:100% }
 .me-avatar { flex:none; width:76px; height:76px; overflow:hidden; background:#fff3ca; border:4px solid white; border-radius:50%; box-shadow:0 4px #4171891a }
 .me-avatar .chick { width:115%; margin:-10% -7% }
@@ -981,8 +981,16 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .me-txt .ico { width:16px; height:16px }
 .me section { position:relative; margin-bottom:15px; padding:16px 18px; border-radius:22px; background:var(--fun-card); box-shadow:0 3px #7447110d,0 6px 16px #70460c05 }
 .me-sky + section { margin-top:-28px }
-.me-sync { display:flex; align-items:center; gap:5px; max-width:46%; padding:5px 0 }
-.me .me-sync .ico { width:17px; color:#43aa88 }
+.me-sync { display:flex; align-items:center; gap:4px; font-size:12px; max-width:100% }
+.me .me-sync .ico { width:16px; color:#276956 }
+.me-week { display:flex; justify-content:space-between; border-top:1px solid var(--fill-2); margin-top:16px; padding-top:14px; color:var(--label-2); font-size:12px }
+.me-week span { display:grid; justify-items:center; gap:5px }
+.me-week i { display:grid; place-items:center; width:30px; height:30px; background:var(--fill-2); border-radius:50%; font:700 15px var(--round) }
+.me-week .all { background:#cff4dd; color:#19734e }
+.me-week .some { background:#fff0c5; color:#97540a }
+.me-week span:last-child { color:var(--accent); font-weight:700 }
+.me-week span:last-child i { outline:2px solid var(--accent); outline-offset:2px }
+.me .me-week .ico { width:17px; height:17px; stroke-width:3 }
 .me .me-growth { padding:0 }
 .me-growth button { width:100%; padding:16px 18px }
 .me-growth .me-line b { font-size:17px }
@@ -1009,12 +1017,31 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .me-gold button { background:#fffaf0; font-size:13px; font-weight:700; padding:10px 12px; border-radius:30px }
 .me .shortcuts { padding:15px 6px; font-weight:600; font-size:14px }
 .me .shortcuts svg { display:block; margin:0 auto 6px; width:44px; height:44px }
-.me .me-list { padding:3px 17px }
+body:has(.preferences) .tabbar, body:has(.preferences) .topbar { display:none }
+body:has(.preferences) .mini { bottom:calc(12px + env(safe-area-inset-bottom,0px)) }
+body:not(.has-mini) .main:has(.preferences) { padding-bottom:calc(28px + env(safe-area-inset-bottom,0px)) }
+.prefs-title { position:sticky; top:0; z-index:2; background:var(--fun-bg); padding-top:env(safe-area-inset-top,0px); margin-top:calc(0px - env(safe-area-inset-top,0px)); display:grid; grid-template-columns:1fr auto 1fr; align-items:center }
+.prefs-title h1 { font-size:21px }
+.prefs-title button { display:flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600 }
+.preferences h2 { margin:16px 6px 7px; font-size:14px; color:var(--label-2) }
+.me .me-list { padding:2px 16px }
+.me-list .mode-current { display:flex; align-items:center; gap:12px; min-height:52px }
+.mode-current span { flex:1; font-weight:600 }
+.me .mode-current small,.me .me-list .mode-current > .ico { color:#28966c }
+.me-list i { display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:#ffe9d0 }
+.me-list :is(button,.mode-current):nth-child(2) i { background:#e2edff }
+.me-list button:nth-child(3) i { background:#d9f5eb }
+.me .me-list i .ico { color:#ac5e20; width:19px; height:19px }
+.me-list button:nth-child(2) i .ico { color:#386db6 }
+.me-list button:nth-child(3) i .ico { color:#237c67 }
+.me-actions { display:grid; gap:10px; padding-top:8px }
+.me-actions button { min-height:50px; background:var(--fun-card); font-weight:600; border-radius:18px; text-align:center; box-shadow:0 3px #7447110d }
+.me-actions button:last-child { color:var(--accent) }
 .me-list button { width:100%; min-height:52px; font-weight:600 }
-.me-list button + button { border-top:1px solid var(--fill-2) }
+.me-list > * + button { border-top:1px solid var(--fill-2) }
 .me-list .ico { color:#947c67; width:22px; height:22px }
 .me-list .ico:last-child { color:var(--label-3); width:16px }
-.me-list small { color:var(--label-2); font-weight:400 }
+.me-list small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40%; color:var(--label-2); font-weight:400 }
 @media(max-width:760px) {
   .me-sky { margin:calc(-14px - env(safe-area-inset-top,0px)) -16px 0; padding-top:calc(18px + env(safe-area-inset-top,0px)); height:calc(221px + env(safe-area-inset-top,0px)); border-radius:0 }
 }
@@ -1246,14 +1273,14 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=profile3"></script>
+<script src="js/account.js?v=profile4"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
 <script src="js/catalog.js"></script>
 <script src="data/plan.js"></script>
 <script src="data/annual.js"></script>
-<script src="js/plan-app.js?v=profile3"></script>
+<script src="js/plan-app.js?v=profile4"></script>
 <script src="js/chick-family.js"></script>
 <script src="js/games.js?v=family1"></script>
 <script>
@@ -2089,25 +2116,25 @@ function closeSheet(silent) {
 }
 
 /* ---------- 家长设置 ---------- */
-async function openSettings() {
+async function openSettings(kind) {
   if (!(await askPin('输入家长密码', '进入观看管理'))) return;
-  renderSettings();
+  if (kind==='controls') return openControls();
+  renderSettings(kind);
 }
-function renderSettings() {
+function renderSettings(kind) {
   rollDay();
   const opts = [0, 15, 30, 45, 60, 90];
-  const sheet = meSheet('观看管理', `<p class="group-h">每天观看时长</p>
+  const sheet = kind==='time' ? meSheet('每日观看时长', `
     <div class="group">
       <div class="seg-row" role="radiogroup" aria-label="每天观看时长">${opts.map(o => `<button type="button" role="radio" data-limit="${o}" aria-checked="${settings.limit === o}">${o ? o + ' 分' : '不限'}</button>`).join('')}</div>
       <div class="cell2"><span>今天已看</span><b>${fmtMin(use.sec)}${use.bonus ? `（已加时 ${fmtMin(use.bonus)}）` : ''}</b></div>
       <button class="cell2 link" type="button" data-reset-today="1">今天重新计时</button>
     </div>
     <details class="group-f"><summary>观看时间怎么算？</summary>确认播放后开始计时，连播按片长和前台时间估算。播放器无法回传暂停状态，中途离开请点「停止播放」。设有时限时，未确认的预览最多保留 30 秒。</details>
-    <p class="group-h">播放</p>
+    `) : meSheet('播放偏好', `
     <div class="group">
       <label class="cell2"><span>自动播放下一集</span><input type="checkbox" class="switch" data-set="autoNext" ${settings.autoNext ? 'checked' : ''}></label>
       <label class="cell2"><span>无法自动出声时等我点播放</span><input type="checkbox" class="switch" data-set="waitForSound" ${settings.waitForSound ? 'checked' : ''}></label>
-      <label class="cell2"><span>严格模式：禁止从播放器跳到 B站</span><input type="checkbox" class="switch" data-set="strict" ${settings.strict ? 'checked' : ''}></label>
       <div class="cell2"><span>只听声音</span>
         <div class="mini-seg" role="radiogroup" aria-label="只听声音">${[['off', '关闭'], ['on', '总是']].map(([v, l]) => `<button type="button" role="radio" data-listen-opt="${v}" aria-checked="${settings.listen === v}">${l}</button>`).join('')}</div></div>
     </div>
@@ -2125,7 +2152,7 @@ function renderSettings() {
       updateQuota();
       if ($('me-limit')) $('me-limit').textContent = limitText();
     } else if (b.dataset.resetToday) {
-      rollDay(); use.sec = 0; use.bonus = 0; saveJSON('usage', use); toast('今天已重新计时'); renderSettings();
+      rollDay(); use.sec = 0; use.bonus = 0; saveJSON('usage', use); toast('今天已重新计时'); renderSettings(kind);
     }
   });
 }
@@ -2193,7 +2220,13 @@ async function showFamilyCode(button) {
 const limitText = () => settings.limit ? '每天 '+settings.limit+' 分钟' : '不限时';
 function meView() {
   rollDay();
-  const days = Object.values(checks()).filter(day=>day.length);
+  if (view.panel) return familySettings();
+  const log = checks(), days = Object.values(log).filter(day=>day.length);
+  const today = midnight();
+  const recent = Array.from({length:7},(_,i)=>{
+    const date = addDays(today,i-6), n = log[dkey(date)]?.length || 0;
+    return `<span aria-label="${dkey(date)} 完成 ${n} 项"><i class="${n===3?'all':n?'some':''}">${n===3?ic('i-check'):n||'·'}</i>${i===6?'今天':'周'+WEEKDAY[new Date(date).getDay()]}</span>`;
+  }).join('');
   const total = days.reduce((n,day)=>n+day.length,0);
   const count = Object.keys(stickers()).length;
   const status = isOwner ? '管理员 · 全部服务可用' : fullAccess ? '已授权 · 全部服务可用'
@@ -2204,16 +2237,17 @@ function meView() {
 <defs><g id="meCloud" fill="white"><rect width="65" height="14" rx="7"/><circle cx="24" r="13"/><circle cx="41" cy="-4" r="16"/></g><g id="meFlower"><path d="M0 2v12" stroke="#67ae49" stroke-width="2"/><path d="M0 0v-4M0 0h4M0 0v4M0 0h-4" stroke="white" stroke-width="6" stroke-linecap="round"/><circle r="3" fill="#ffd34d"/></g></defs>
 <circle cx="308" cy="48" r="32" fill="#ffe594" opacity=".48"/><circle cx="308" cy="48" r="23" fill="#ffcf53"/><use href="#meCloud" x="247" y="64"/><use href="#meCloud" x="350" y="87"/><path fill="#bce984" d="M0 116 Q60 90 150 120 T305 114 Q356 91 390 98V172H0"/><path fill="#99d970" d="M0 137 Q80 105 194 134 T390 123V172H0"/>
 <use href="#meFlower" x="335" y="114"/><use href="#meFlower" x="359" y="123"/><use href="#meFlower" x="39" y="124"/></svg>
-      <div class="me-line"><h1>我的</h1><button class="me-gear" data-about="1" aria-label="使用帮助与关于 YOYO">${ic('i-me-gear')}</button></div>
+      <div class="me-line"><h1>我的</h1><button class="me-gear" data-preferences="1">${ic('i-me-gear')}设置</button></div>
       <button class="me-profile" data-profile="1" aria-label="编辑宝宝资料，${esc(profile.name || '宝宝')}，${fmtAge(months)}">
         <span class="me-avatar">${chick()}</span>
-        <span class="me-txt"><b>${esc(profile.name || '宝宝')} ${ic('i-me-edit')}</b><span>${fmtAge(months)} · 英语启蒙</span></span>
+        <span class="me-txt"><b>${esc(profile.name || '宝宝')} ${ic('i-me-edit')}</b><span>${fmtAge(months)} · 英语启蒙</span>${family?`<small class="me-sync">${ic('i-me-cloud')}<span id="sync-status">${syncLabel(store.status())}</span></small>`: ''}</span>
       </button>
     </div>
     <section class="me-growth">
       <button data-report="1">
         <span class="me-line"><b>成长足迹</b><small>近 7 天报告 ${ic('i-right')}</small></span>
         <span class="me-stats"><span><b>${days.length}</b>陪伴天数</span><span><b>${total}</b>完成任务</span><span><b>${count}</b>收集贴纸</span></span>
+        <span class="me-week">${recent}</span>
       </button>
     </section>
     <section class="me-gold me-line">
@@ -2232,12 +2266,40 @@ function meView() {
         <div class="cell2"><select id="familyNumber" aria-label="家庭码编号">${Array.from({length:20},(_,i)=>`<option>P${String(i+1).padStart(2,'0')}</option>`).join('')}</select>
         <button type="button" class="btn btn-gray" data-issue="old">查看</button></div></details>
     </div></section>` : ''}
+  </div>`;
+}
+function familySettings() {
+  const arrow = ic('i-right');
+  const row = (icon,label,action,hint='') => `<button data-${action}><i>${ic('i-'+icon)}</i><span>${label}</span>${hint}${arrow}</button>`;
+  return `<div class="me preferences">
+    <div class="prefs-title"><button data-me-return="1">${ic('i-left')}我的</button><h1>设置</h1></div>
+    <h2>账号</h2>
     <section class="me-list">
-      <button data-open-settings="1">${ic('i-me-time')}<span>观看管理</span><small id="me-limit">${limitText()}</small>${ic('i-right')}</button>
-      <button data-mode-info="kid">${ic('i-me-baby')}<span>儿童模式</span><small>大图点播</small>${ic('i-right')}</button>
-      <button data-mode-info="elder">${ic('i-me-elder')}<span>老人模式</span><small>大字简版</small>${ic('i-right')}</button>
-      <button data-account="1">${ic('i-me-safe')}<span>账号与安全</span>${family?`<small class="me-sync">${ic('i-me-cloud')}<span id="sync-status">${store.status()}</span></small>`:''}${ic('i-right')}</button>
+      ${row('me-baby','宝宝资料','profile="1"',`<small>${esc(profile.name || '宝宝')}</small>`)}
+      ${row('me-safe','账号与安全','account="1"')}
+      ${row('me-cloud','个人信息与权限','privacy="1"')}
     </section>
+    <h2>模式</h2>
+    <section class="me-list">
+      <div class="mode-current"><i>${ic('i-user')}</i><span>家长模式</span><small>当前模式</small>${ic('i-check')}</div>
+      ${row('sun','儿童模式','mode-info="kid"','<small>大图点播</small>')}
+      ${row('me-elder','老人模式','mode-info="elder"','<small>大字简版</small>')}
+    </section>
+    <h2>观看管理</h2>
+    <section class="me-list">
+      ${row('clock','每日观看时长','open-settings="time"',`<small id="me-limit">${limitText()}</small>`)}
+      ${row('me-time','播放偏好','open-settings="play"')}
+      ${row('lock','家长控制','controls="1"',`<small>${settings.pin?'已设密码':'未设密码'}</small>`)}
+    </section>
+    <h2>其他</h2>
+    <section class="me-list">
+      ${row('book','使用帮助','help="1"')}
+      ${row('star','关于 YOYO','about="1"')}
+    </section>
+    <div class="me-actions">
+      <button type="button" data-leave="switch">切换账号</button>
+      <button type="button" data-leave="logout">退出账号</button>
+    </div>
   </div>`;
 }
 function meSheet(title,content) {
@@ -2258,7 +2320,7 @@ function openModeInfo(mode) {
   const kid = mode === 'kid', title = kid ? '儿童模式' : '老人模式';
   const sheet = meSheet(title,`<div class="group">
     <p class="cell2">${kid ? '用大图展示适龄内容，点一下就能播放。隐藏搜索、设置和外部链接。' : '放大文字和按钮，方便长辈带宝宝完成今天的任务。'}</p>
-    <p class="group-f">点击「家长」${settings.pin?'并输入家长密码':''}即可退出。${settings.pin?'':'可在「账号与安全」设置家长密码。'}</p></div>
+    <p class="group-f">点击「家长」${settings.pin?'并输入家长密码':''}即可退出。${settings.pin?'':'可在「家长控制」设置家长密码。'}</p></div>
     <button class="btn btn-accent" data-enter-mode>开启${title}</button>`);
   sheet.querySelector('[data-enter-mode]').onclick = async () => {
     if (!await askPin('输入家长密码','开启'+title)) return;
@@ -2286,33 +2348,48 @@ function openReport() {
     </div><p class="group-f">当天完成至少一项任务就计为陪伴一天，完成三项可获得一枚贴纸。</p>`);
 }
 function openAccount() {
-  const sheet = meSheet('账号与安全',`${accountPanel()}
+  meSheet('账号与安全',`<div class="group">
+    <div class="cell2"><span>登录账号</span><b style="overflow-wrap:anywhere">${family ? esc(family.email) : isOwner ? '管理员' : '家庭账号'}</b></div>
+    ${family?'<button class="cell2 link" data-reset-login="1">用邮箱重设登录密码</button>':''}
+  </div><p class="group-f">${family?'重设需验证邮箱，成功后其他设备将退出登录。':'如需更换账号，请返回设置页底部。'}</p>`);
+}
+function openPrivacy() {
+  meSheet('个人信息与权限',`${accountPanel()}
+    <div class="group">
+      <details open><summary class="cell2">宝宝资料和学习记录</summary><p class="group-f">月龄、英语环境和兴趣用于推荐。昵称、观看进度与打卡记录${family?'会随当前账号同步，便于换设备继续学习。':'保存在这台设备的浏览器中。'}</p></details>
+      <details><summary class="cell2">本机权限</summary><p class="group-f">家长密码只保存在当前浏览器。相机、麦克风和定位均非日常学习所需。网站权限可在浏览器的网站设置中管理。</p></details>
+    </div>`);
+}
+function openControls() {
+  const sheet = meSheet('家长控制',`
     <p class="group-h">设备保护</p>
     <div class="group">
       <button class="cell2 link" data-set-pin>${settings.pin?'修改':'设置'}家长密码</button>
       ${settings.pin ? '<button class="cell2 link danger" data-clear-pin>关闭家长密码</button>':''}
     </div>
     <p class="group-f">家长密码仅用于本机的观看管理和模式切换，与邮箱登录密码独立。</p>
-    <form action="/logout" method="post">
-      <button class="btn btn-gray" style="width:100%;min-height:44px">退出登录</button>
-      <p class="group-f">${family?'换设备时请用同一邮箱登录。':'退出后本机仍保留学习记录。'}</p>
-    </form>`);
+    <div class="group">
+      <label class="cell2"><span>严格模式：禁止从播放器跳到 B站</span><input type="checkbox" class="switch" data-set="strict" ${settings.strict ? 'checked' : ''}></label>
+    </div>`);
+  sheet.addEventListener('change',settingsChange);
   sheet.querySelector('[data-set-pin]').onclick = async () => {
-    if (!await askPin('输入原家长密码','修改家长密码')) return;
-    await setPin(); openAccount();
+    await setPin(); render(); openControls();
   };
   const clear = sheet.querySelector('[data-clear-pin]');
   if (clear) clear.onclick = async () => {
-    if (!await askPin('输入家长密码','关闭家长密码')) return;
-    settings.pin=''; saveJSON('settings',settings); openAccount();
+    if (!confirm('关闭家长密码后，任何人都能调整观看限制。确定关闭吗？')) return;
+    settings.pin=''; saveJSON('settings',settings); render(); openControls();
   };
 }
-function openAbout() {
-  meSheet('帮助与关于 YOYO',`<div class="group">
+function openHelp() {
+  meSheet('使用帮助',`<div class="group">
     <details open><summary class="cell2">如何调整每日推荐？</summary><p class="group-f">点「我的」顶部头像，更新月龄、英语环境和兴趣。今天已经打卡时，新兴趣从明天生效。</p></details>
     <details><summary class="cell2">如何添加到手机桌面？</summary><p class="group-f">iPhone 用 Safari 打开，点分享 → 添加到主屏幕。安卓在浏览器菜单中选择添加到主屏幕。</p></details>
-    <details><summary class="cell2">如何换设备？</summary><p class="group-f">在「账号与安全」确认云端已同步，再在新设备用同一邮箱登录。家长密码需要在新设备单独设置。</p></details>
-    </div><div class="me-about">
+    <details><summary class="cell2">如何换设备？</summary><p class="group-f">在「个人信息与权限」确认云端已同步，再在新设备用同一邮箱登录。家长密码需要在新设备单独设置。</p></details>
+    </div>`);
+}
+function openAbout() {
+  meSheet('关于 YOYO',`<div class="me-about">
       <p>版本 ${APP_VERSION}</p>
       <p>屏幕时间建议参考 WHO（2019）与美国儿科学会（2016）指南。</p>
       <p>封面和视频来自 B站，由 B站播放器播放，本站不存储视频。</p>
@@ -2627,6 +2704,7 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.ch && t.classList.contains('tab')) {
+    if (view.panel && t.dataset.ch==='me') return go({mode:'me'},{dir:'back'});
     bounceTab = t.dataset.ch;
     // 和 iOS 一样：再点一次当前标签，回到顶部
     if (t.getAttribute('aria-current') === 'true' && view.mode !== 'detail') {
@@ -2648,7 +2726,14 @@ document.addEventListener('click', e => {
   }
   if (t.dataset.lvMenu) return openLvMenu();
   if (t.dataset.resType) { store.set('res-type', t.dataset.resType); view = { mode: 'type', value: t.dataset.resType }; render(); return; }
-  if (t.dataset.openSettings) return openSettings();
+  if (t.dataset.preferences) return go({mode:'me',panel:true},{dir:'fwd'});
+  if (t.dataset.meReturn) return go({mode:'me'},{dir:'back'});
+  if (t.dataset.help) return openHelp();
+  if (t.dataset.privacy) return openPrivacy();
+  if (t.dataset.controls) return openSettings('controls');
+  if (t.dataset.leave) return leaveAccount(t.dataset.leave);
+  if (t.dataset.resetLogin) return leaveAccount('reset');
+  if (t.dataset.openSettings) return openSettings(t.dataset.openSettings);
   if (t.dataset.issue) return showFamilyCode(t);
   if (t.dataset.about) return openAbout();
   if (t.dataset.report) return openReport();
