@@ -1,0 +1,17 @@
+# GitHub Pages must not publish the Cloudflare application or its assets.
+exclude:
+  - index.html
+  - body.html
+  - autonext-test.html
+  - manifest.webmanifest
+  - apple-touch-icon.png
+  - apple-touch-icon-precomposed.png
+  - audio
+  - data
+  - icons
+  - img
+  - js
+  - print
+  - scripts
+  - EMAIL-SETUP.md
+  - README.md

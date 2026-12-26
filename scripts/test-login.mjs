@@ -17,7 +17,7 @@ try {
   assert.notEqual(code,prod);
   assert.ok(!readFileSync(join(root,'_worker.js'),'utf8').includes(code));
   let {default:worker} = await import(pathToFileURL(join(root,'_worker.js')));
-  const test = 'https://fix-mobile-bugs.jiujiu-english.pages.dev', live = 'https://jiujiu-english.pages.dev';
+  const test = 'https://fix-mobile-bugs.jiujiu-english.pages.dev', live = 'https://yokids.cn';
   function call(path, {value,cookie='',host=test,origin=host}={}) {
     const request = new Request(host+path, {headers:{cookie,origin},method:value?'POST':'GET',
       body:value ? new URLSearchParams(typeof value === 'string' ? {code:value} : value) : undefined});
@@ -29,9 +29,11 @@ try {
   assert.equal((await call('/',{value:prod})).status,401);
   assert.equal((await call('/',{value:code,host:live})).status,401);
   assert.equal((await call('/',{value:prod,host:live})).status,303);
-  for (const host of ['https://yokids.cn','https://www.yokids.cn']) {
-    assert.equal((await call('/',{value:prod,host})).status,303);
-    assert.equal((await call('/',{value:code,host})).status,401);
+  for (const host of ['https://jiujiu-english.pages.dev','https://www.yokids.cn']) {
+    const path = '/index.html?auth=login&next=%2F';
+    const response = await call(path,{host});
+    assert.equal(response.status,301);
+    assert.equal(response.headers.get('Location'),live+path);
   }
   assert.equal((await call('/',{host:'https://other.yokids.cn'})).status,403);
   assert.equal((await call('/',{value:code,origin:'https://example.org'})).status,403);
