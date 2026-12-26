@@ -1,7 +1,7 @@
-name: Check Cloudflare preview
+name: Prepare YOYO release
 on:
   push:
-    branches: [fix/mobile-bugs]
+    branches: [prepare-yokids-eb984b8]
     paths: ['.github/workflows/check-cloudflare.yml']
 permissions: {}
 jobs:
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify preview settings (read only)
+      - name: Verify production restore point and add release tables
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -37,18 +37,30 @@ jobs:
           prod = (project['deployment_configs']['production'].get('d1_databases') or {}).get('DB',{})
           if prod.get('id')==db:
               raise SystemExit('Preview must use a separate database')
-          rows = api(path+'/query',{'sql':"SELECT name FROM sqlite_master WHERE type='table'"})[0]['results']
-          if not {'families','sessions','challenges','mail_limits','plan_trials','family_passwords','family_codes','login_events','code_info'} <= {r['name'] for r in rows}:
-              raise SystemExit('Missing tables')
-          print('Verified preview DB and eight tables')
-          endpoint = base+'/pages/projects/jiujiu-english'
-          env = project['deployment_configs']['preview'].get('env_vars') or {}
-          current = api(endpoint)['deployment_configs']['preview']
-          assert current['d1_databases']['DB']['id']==db
-          configured = current.get('env_vars') or {}
-          assert set(env)<=set(configured)
-          assert configured['OTP_SECRET']['type']=='secret_text' and configured['MAIL_FROM']['value']
-          print('Preview settings verified')
-          print('Resend configured:',configured.get('RESEND_API_KEY',{}).get('type')=='secret_text')
-          print('Email enabled:',configured.get('EMAIL_AUTH',{}).get('value')=='1')
+          assert project['production_branch']=='main'
+          assert 'yokids.cn' in project['domains']
+          commit=project['canonical_deployment']['deployment_trigger']['metadata']['commit_hash']
+          print('Live commit',commit)
+          assert commit.startswith('c03a139')
+          env=project['deployment_configs']['production']['env_vars']
+          assert env['EMAIL_AUTH']['value']=='1' and env['MAIL_FROM']['value']
+          assert all(env[k]['type']=='secret_text' for k in ['OTP_SECRET','RESEND_API_KEY'])
+          path=base+'/d1/database/'+prod['id']
+          def query(sql):
+              result=api(path+'/query',{'sql':sql})[0]
+              assert result['success']
+              return result['results']
+          existing={r['name'] for r in query("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert {'families','sessions','challenges','mail_limits','plan_trials','family_passwords','family_codes'} <= existing
+          from datetime import datetime,timezone
+          print('D1 restore time',datetime.now(timezone.utc).isoformat())
+          assert api(path+'/time_travel/bookmark')['bookmark']
+          print('D1 restore point confirmed')
+          query('CREATE INDEX IF NOT EXISTS sessions_family ON sessions(family)')
+          query('CREATE TABLE IF NOT EXISTS login_events ( id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), family TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, session TEXT UNIQUE REFERENCES sessions(token) ON DELETE SET NULL, device TEXT, started INTEGER NOT NULL )')
+          query('CREATE INDEX IF NOT EXISTS logins_family ON login_events(family,started)')
+          query('CREATE INDEX IF NOT EXISTS logins_time ON login_events(started)')
+          query('CREATE TABLE IF NOT EXISTS code_info (digest TEXT PRIMARY KEY REFERENCES family_codes(digest), tail TEXT, created INTEGER, paused INTEGER NOT NULL DEFAULT 0)')
+          query('SELECT e.id,e.device,e.started,e.session,e.family,c.digest,c.tail,c.created,c.paused FROM login_events e,code_info c LIMIT 0')
+          print('Release schema ready')
           PY
