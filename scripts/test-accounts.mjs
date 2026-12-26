@@ -95,7 +95,9 @@ for(const bad of ['{',JSON.stringify({settings:'{"pin":"1234"}'})])
   assert.equal((await call('/sync',bad,a.key,{...a.h,'X-Revision':'0'})).status,400);
 const sync=(key,h)=>call('/sync',JSON.stringify({'kid-months':'24'}),key,{...h,'X-Revision':'0'});
 assert.equal((await sync(a.key,a.h)).status,200);
-assert.equal((await sync(a.key,a.h)).status,409);
+const stale=await sync(a.key,a.h);
+assert.equal(stale.status,409);
+assert.deepEqual(await stale.json(),{revision:1,data:{'kid-months':'24'}});
 assert.equal((await sync(b.key,a.h)).status,401);
 assert.equal((await call('/logout',{},a.key)).status,303);
 assert.equal((await call('/session',null,a.key)).status,401);
@@ -300,6 +302,37 @@ if(process.argv.includes('--mobile')) {
     assert.equal(await q.evaluate(()=>settings.kid || settings.elder),false);
     assert.match(await q.innerText('.me'),/全部服务可用/);
     assert.deepEqual(await q.evaluate(()=>[months,profile.name,settings.limit,settings.pin,checks()['2025-02-01']]),[26,'小米',15,'',[0,1,2]]);
+    assert.ok(await p.evaluate(()=>{
+      store.set('profile',JSON.stringify({...profile,name:'云端昵称'}));
+      store.set('kid-months','27');
+      return store.flush();
+    }));
+    assert.equal(await q.evaluate(()=>{
+      store.set('profile',JSON.stringify({...profile,name:'本机昵称'}));
+      saveJSON('settings',{...settings,limit:30});
+      return store.flush();
+    }),false);
+    await q.reload();
+    await q.tap('.tab[data-ch="me"]');
+    await q.tap('#sync-status');
+    await q.waitForSelector('.sync-review');
+    assert.match(await q.innerText('.sync-review'),/云端昵称/);
+    assert.match(await q.innerText('.sync-review'),/本机昵称/);
+    assert.equal(await q.locator('.sync-review fieldset').count(),1);
+    await q.check('.sync-review input[value="0"]');
+    await p.evaluate(()=>{store.set('kid-months','28');return store.flush();});
+    await q.tap('.sync-review button');
+    await q.waitForSelector('.sheet-wrap:not(.closing) .sync-review input:not(:checked)[value="0"]');
+    await q.check('.sheet-wrap:not(.closing) .sync-review input[value="0"]');
+    await q.route('**/sync',r=>r.abort());
+    await q.tap('.sheet-wrap:not(.closing) .sync-review button');
+    await q.waitForSelector('.sync-review [role=status]:has-text("未能确认保存")');
+    assert.ok(await q.isChecked('.sync-review input[value="0"]'));
+    await q.unroute('**/sync');
+    await Promise.all([q.waitForEvent('load'),q.tap('.sheet-wrap:not(.closing) .sync-review button')]);
+    assert.deepEqual(await q.evaluate(()=>[profile.name,months,settings.limit]),['本机昵称',28,30]);
+    await q.tap('.tab[data-ch="me"]');
+    console.log(engine.name(),'PASS resolve conflict, preserve edits across reload and reject stale resolution');
     await q.tap('[data-preferences]');
     const dismiss=async()=>{await q.tap('.sheet-wrap:not(.closing) [data-dismiss]');await q.waitForSelector('.sheet-wrap',{state:'detached'});};
     await q.tap('[data-account]');

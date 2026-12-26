@@ -981,7 +981,12 @@ body.bar-on .tb-title { transform: none; opacity: 1; }
 .me-txt .ico { width:16px; height:16px }
 .me section { position:relative; margin-bottom:15px; padding:16px 18px; border-radius:22px; background:var(--fun-card); box-shadow:0 3px #7447110d,0 6px 16px #70460c05 }
 .me-sky + section { margin-top:-28px }
-.me-sync { display:flex; align-items:center; gap:4px; font-size:12px; max-width:100% }
+.sync-review fieldset { border:0; min-width:0; margin:12px 0; padding:8px }
+.sync-review legend { font-weight:700 }
+.sync-review label { overflow-wrap:anywhere; gap:12px; justify-content:flex-start }
+.sync-review input { accent-color:var(--accent); flex:none; width:20px; height:20px }
+.sync-review button { width:100%; min-height:46px }
+.me-sync { position:relative; margin:-20px 0 0 88px; min-height:32px; display:flex; align-items:center; gap:4px; font-size:12px; max-width:100% }
 .me .me-sync .ico { width:16px; color:#276956 }
 .me-week { display:flex; justify-content:space-between; border-top:1px solid var(--fill-2); margin-top:16px; padding-top:14px; color:var(--label-2); font-size:12px }
 .me-week span { display:grid; justify-items:center; gap:5px }
@@ -1282,7 +1287,7 @@ a.cell2 { text-decoration: none; }
 <nav class="tabbar" id="tabbar" aria-label="标签栏"></nav>
 
 <!--family-data-->
-<script src="js/account.js?v=modes1"></script>
+<script src="js/account.js?v=sync5"></script>
 <script src="data/resources.js"></script>
 <script src="data/media.js?v=links-1"></script>
 <script src="data/unavailable.js"></script>
@@ -2316,8 +2321,9 @@ function meView() {
       <div class="me-line"><h1>我的</h1><button class="me-gear" data-preferences="1">${ic('i-me-gear')}设置</button></div>
       <button class="me-profile" data-profile="1" aria-label="编辑宝宝资料，${esc(profile.name || '宝宝')}，${fmtAge(months)}">
         <span class="me-avatar">${chick()}</span>
-        <span class="me-txt"><b>${esc(profile.name || '宝宝')} ${ic('i-me-edit')}</b><span>${fmtAge(months)} · 英语启蒙</span>${family?`<small class="me-sync">${ic('i-me-cloud')}<span id="sync-status">${syncLabel(store.status())}</span></small>`: ''}</span>
+        <span class="me-txt"><b>${esc(profile.name || '宝宝')} ${ic('i-me-edit')}</b><span>${fmtAge(months)} · 英语启蒙</span></span>
       </button>
+      ${family?`<button class="me-sync" data-sync>${ic('i-me-cloud')}<span id="sync-status" aria-live="polite">${syncLabel(store.status())}</span></button>`:''}
     </div>
     <section class="me-growth">
       <button data-report="1">

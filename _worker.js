@@ -422,7 +422,9 @@ async function saveFamily(request,db,user) {
     return new Response(null,{status:400,headers});
   const row = await db.prepare('UPDATE families SET data=?,revision=revision+1 WHERE id=? AND revision=? RETURNING revision')
     .bind(text,user.id,Number(request.headers.get('X-Revision'))).first();
-  return Response.json(row||{},{status:row?200:409,headers});
+  if (row) return Response.json(row,{headers});
+  const current=await db.prepare('SELECT revision,data FROM families WHERE id=?').bind(user.id).first();
+  return Response.json({revision:current.revision,data:JSON.parse(current.data)},{status:409,headers});
 }
 
 export default { async fetch(request, env) {

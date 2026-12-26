@@ -7,44 +7,68 @@ const local = {
 const store = family ? familyStore(family) : local;
 
 function syncLabel(text) {
-  return text.includes('点此') ? '同步待处理' : text.split('，')[0];
+  return text.startsWith('另一台') ? '同步待核对 ›' : text;
+}
+function syncSummary(keys,side) {
+  const key=keys[0], raw=side[key];
+  try {
+    const item=JSON.parse(raw||'{}');
+    if (key==='profile') return [item.name,item.env,...(item.likes||[])].filter(Boolean).join('、') || '未填写';
+    if (key==='kid-months') return raw ? fmtAge(Number(raw)) : '未设置';
+    if (key==='settings') return (item.limit?item.limit+' 分钟':'不限时')+(item.autoNext?'，自动连播':'，不连播');
+    if (key==='usage') return item.day ? item.day+' · '+fmtMin((item.sec||0)+(item.beforeReset||0)) : '暂无计时';
+    if (key==='progress') return Object.keys(item).length+' 个系列';
+    if (key==='checks') return Object.keys(item).length+' 天打卡';
+  } catch {}
+  return keys.map(k=>side[k]).filter(Boolean).join('、').slice(0,60)||'未设置';
 }
 function familyStore(account) {
   const key = 'family-'+account.id;
   let {revision,data} = account;
   let pending;
   try { pending = JSON.parse(local.get(key)); } catch {}
-  let timer, saving, conflict = false, status = '已同步';
-  if (pending && pending.rev === revision) data = pending.data;
-  else if (pending && JSON.stringify(data) === JSON.stringify(pending.data)) { pending = null; local.set(key,'null'); }
-  else if (pending) conflict = true;
-
+  let timer, saving, cloud, status = '已同步', base={...data};
+  if (pending && JSON.stringify(data)===JSON.stringify(pending.data)) {
+    pending=null; local.set(key,'null');
+  } else if (pending) {
+    if (pending.rev!==revision) {
+      cloud={revision,data};
+      base=pending.base;
+      revision=pending.rev;
+    }
+    data=pending.data;
+  }
+  const upload=(body,rev)=>fetch('/sync',{method:'POST',body,keepalive:body.length<20000,
+    headers:{'X-Family':account.id,'X-Revision':String(rev)}});
+  function clearPending() {
+    if (local.get(key)===JSON.stringify(pending)) local.set(key,'null');
+    pending=null;
+  }
   function show(text) {
     status = text;
     document.querySelectorAll('#sync-status,[data-sync-status]').forEach(el=>el.textContent=el.id ? syncLabel(status) : status);
   }
   function schedule() {
-    if (conflict) return show('另一台设备有更新，点此处理');
-    pending = {rev:revision,data};
+    pending = {rev:revision,data,base};
     local.set(key,JSON.stringify(pending));
+    if (cloud) return show('另一台设备有更新，点此处理');
     show('等待同步');
     clearTimeout(timer);
     timer = setTimeout(flush,800);
   }
   async function flush() {
     if (saving) return saving;
-    if (!pending || conflict) return !conflict;
+    if (!pending || cloud) return !cloud;
     const body = JSON.stringify(data);
     show('同步中…');
-    saving = fetch('/sync',{method:'POST',body,keepalive:body.length<20000,
-      headers:{'X-Family':account.id,'X-Revision':String(revision)}}).then(async r=>{
-      if (r.status===409) { conflict=true; show('另一台设备有更新，点此处理'); return false; }
+    saving = upload(body,revision).then(async r=>{
+      if (r.status===409) { cloud=await r.json(); show('另一台设备有更新，点此处理'); return false; }
       if (r.status===401) { show('登录已失效，请重新登录'); return false; }
       if (!r.ok) throw Error();
       revision = (await r.json()).revision;
+      base=JSON.parse(body);
       if (body!==JSON.stringify(data)) { schedule(); return false; }
-      pending = null;
-      local.set(key,'null');
+      clearPending();
       show('已同步');
       return true;
     }).catch(()=>{show('未同步，点此重试');return false;}).finally(()=>{saving=null;});
@@ -84,15 +108,64 @@ function familyStore(account) {
   if (pending) schedule();
   window.addEventListener('online',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
+  function resolveChanges() {
+    const groups = {
+      '宝宝资料':['profile'], '宝宝月龄':['kid-months'], '观看设置':['settings'],
+      '观看时长':['usage','use-hist'], '观看进度':['progress','series-day'],
+      '学习记录':['checks','task-checks','practice-log','stickers','plan-start'],
+      '内容偏好':['lv-pick','res-type','stage-pick','catalog-links-1']
+    };
+    const snapshot=JSON.stringify(data), merged={...cloud.data};
+    const choices=[], kept=[];
+    for (const [label,keys] of Object.entries(groups)) {
+      if (!keys.some(k=>data[k]!==cloud.data[k])) continue;
+      const changed=side=>!base || keys.some(k=>side[k]!==base[k]);
+      if (!changed(data)) continue;
+      if (changed(cloud.data)) choices.push({label,keys});
+      else { kept.push(label); for (const k of keys) merged[k]=data[k]; }
+    }
+    const sheet=meSheet('核对同步记录',`
+      <p class="group-f">保留云端更新。${kept.length?'同时合并本机的'+kept.join('、')+'。':''}
+      ${choices.length?'以下项目有不同版本，请逐项选择保留哪一份。':''}</p>
+      <form class="sync-review">
+        ${choices.map(({label,keys},i)=>`<fieldset class="group"><legend>${label}</legend>
+          ${[data,cloud.data].map((side,j)=>`<label class="cell2">
+            <input type="radio" name="pick${i}" value="${j}" required>
+            <span>${j?'云端':'本机'} · ${esc(syncSummary(keys,side))}</span></label>`).join('')}
+        </fieldset>`).join('')}
+        <p role="status" class="group-f">保存后刷新页面，未选中的版本将被替换。</p>
+        <button class="btn btn-accent">保存并刷新</button>
+      </form>`);
+    sheet.querySelector('[data-dismiss]').textContent='稍后处理';
+    sheet.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();
+      const form=e.currentTarget, note=form.querySelector('p'), button=form.querySelector('button');
+      if (snapshot!==JSON.stringify(data)) { resolveChanges(); return; }
+      const picks=new FormData(form);
+      choices.forEach(({keys},i)=>{
+        if (picks.get('pick'+i)==='0') for (const k of keys) merged[k]=data[k];
+      });
+      button.disabled=true;
+      try {
+        const r=await upload(JSON.stringify(merged),cloud.revision);
+        if (r.status===409) {
+          cloud=await r.json();
+          if (form.isConnected && !form.closest('.closing')) resolveChanges();
+          toast('云端又有更新，请重新核对'); return;
+        }
+        if (!r.ok) throw Error();
+        if (snapshot!==JSON.stringify(data)) {
+          cloud={revision:(await r.json()).revision,data:merged};
+          resolveChanges(); return;
+        }
+        clearPending();
+        location.reload();
+      } catch { note.textContent='未能确认保存，请检查网络和登录状态后重试。'; button.disabled=false; }
+    };
+  }
   async function sync() {
-    if (!conflict) {
-      if (await flush()) location.reload();
-      return;
-    }
-    if (confirm('加载最新云端记录？本机尚未上传的修改将被放弃。')) {
-      local.set(key,'null');
-      location.reload();
-    }
+    if (!cloud && await flush()) return location.reload();
+    if (cloud) resolveChanges();
   }
   return {get,set,flush,sync,status:()=>status};
 }
@@ -138,7 +211,12 @@ function openBind() {
 }
 
 if (family) {
-  document.addEventListener('click',e=>{ if(e.target.closest('[data-sync]')) store.sync(); });
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('[data-sync]');
+    if (!button) return;
+    if (button.classList.contains('me-sync') && store.status()==='已同步') return openPrivacy();
+    store.sync();
+  });
   document.addEventListener('submit',async e=>{
     if (e.target.id!=='bind-code') return;
     e.preventDefault();
